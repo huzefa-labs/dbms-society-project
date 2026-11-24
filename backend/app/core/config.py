@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # Supabase Storage Bucket
     SUPABASE_STORAGE_BUCKET: str = Field(default="complaint-attachments")
 
+    # Administrator self-registration passcode (set a real secret via .env in production)
+    ADMIN_REGISTRATION_PASSCODE: str = Field(default="society-admin-2026")
+
     # System Operational Parameters
     DUE_SOON_HOURS: int = Field(default=24)
     RECURRING_FAULT_DAYS: int = Field(default=90)

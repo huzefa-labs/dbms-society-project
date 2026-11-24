@@ -1,46 +1,51 @@
 import datetime
 import math
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.core.permissions import require_role
 from app.database import get_db
 from app.models.entities import (
     AuditLog,
+    Block,
+    Category,
+    Complaint,
     Profile,
     Property,
     PropertyResident,
     Resident,
+    ResolutionConfirmation,
 )
 from app.schemas.common import PaginatedResponse
 from app.schemas.profile_schemas import ProfileResponse
 from app.schemas.report_schemas import AuditLogResponse
 from app.services.audit_service import log_audit_event
+from app.services.fund_service import get_fund_overview
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
 
 
 class VerifyResidentRequest(BaseModel):
-    verification_status: str = Field(..., description="verified or rejected")
+    verification_status: Literal["verified", "rejected"]
 
 
 class CreatePropertyResidentAssociation(BaseModel):
     resident_id: uuid.UUID
     property_id: uuid.UUID
-    relationship_type: str = Field(..., description="owner, tenant, family_member, authorized_occupant, other")
+    relationship_type: Literal["owner", "tenant", "family_member", "authorized_occupant", "other"]
     valid_from: datetime.date
     valid_until: Optional[datetime.date] = None
     is_primary_contact: bool = False
 
 
 class UpdateUserRoleRequest(BaseModel):
-    role: str = Field(..., description="administrator, complaint_officer, field_staff, resident")
+    role: Literal["administrator", "complaint_officer", "field_staff", "resident"]
 
 
 @router.get("/users", response_model=PaginatedResponse[ProfileResponse])
@@ -240,6 +245,14 @@ async def update_user_role(
         raise NotFoundError("User profile not found.")
 
     old_role = target.role
+
+    if old_role == "administrator" and data.role != "administrator":
+        admin_count_res = await db.execute(
+            select(func.count()).select_from(Profile).where(Profile.role == "administrator")
+        )
+        if admin_count_res.scalar_one() <= 1:
+            raise ConflictError("Cannot remove the last remaining administrator.")
+
     target.role = data.role
 
     await log_audit_event(
@@ -302,3 +315,114 @@ async def list_audit_logs(
         page_size=page_size,
         pages=pages,
     )
+
+
+@router.get("/analytics/overview")
+async def get_admin_analytics_overview(
+    start_date: Optional[datetime.date] = Query(None, description="Filter complaints submitted on/after this date"),
+    end_date: Optional[datetime.date] = Query(None, description="Filter complaints submitted on/before this date"),
+    admin: Profile = Depends(require_role("administrator", "complaint_officer")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Society-wide overview for the admin panel: complaints per flat/category and overall solving accuracy."""
+    date_filters = []
+    if start_date:
+        date_filters.append(
+            Complaint.submitted_at >= datetime.datetime.combine(start_date, datetime.time.min, tzinfo=datetime.timezone.utc)
+        )
+    if end_date:
+        date_filters.append(
+            Complaint.submitted_at <= datetime.datetime.combine(end_date, datetime.time.max, tzinfo=datetime.timezone.utc)
+        )
+
+    # Complaints grouped by property (which flat/house files the most complaints)
+    prop_stmt = (
+        select(
+            Property.property_number,
+            Block.name.label("block_name"),
+            func.count(Complaint.id).label("total_complaints"),
+        )
+        .join(Block, Property.block_id == Block.id)
+        .join(Complaint, Complaint.property_id == Property.id)
+        .group_by(Property.id, Property.property_number, Block.name)
+        .order_by(desc(func.count(Complaint.id)))
+    )
+    if date_filters:
+        prop_stmt = prop_stmt.where(*date_filters)
+    prop_res = await db.execute(prop_stmt)
+    complaints_by_property = [
+        {"property_number": row.property_number, "block_name": row.block_name, "total_complaints": row.total_complaints}
+        for row in prop_res.all()
+    ]
+
+    # Complaints grouped by category (which kind of problem is most common)
+    cat_stmt = (
+        select(Category.name.label("category_name"), func.count(Complaint.id).label("total_complaints"))
+        .join(Complaint, Complaint.category_id == Category.id)
+        .group_by(Category.id, Category.name)
+        .order_by(desc(func.count(Complaint.id)))
+    )
+    if date_filters:
+        cat_stmt = cat_stmt.where(*date_filters)
+    cat_res = await db.execute(cat_stmt)
+    complaints_by_category = [
+        {"category_name": row.category_name, "total_complaints": row.total_complaints} for row in cat_res.all()
+    ]
+
+    # User counts by role (not date-scoped - this reflects current registered users)
+    role_stmt = select(Profile.role, func.count()).group_by(Profile.role)
+    role_res = await db.execute(role_stmt)
+    role_counts = {row[0]: row[1] for row in role_res.all()}
+
+    # Complaint status breakdown
+    total_stmt = select(func.count(Complaint.id))
+    resolved_stmt = select(func.count(Complaint.id)).where(Complaint.status == "closed")
+    pending_stmt = select(func.count(Complaint.id)).where(Complaint.status.not_in(["closed", "cancelled"]))
+    if date_filters:
+        total_stmt = total_stmt.where(*date_filters)
+        resolved_stmt = resolved_stmt.where(*date_filters)
+        pending_stmt = pending_stmt.where(*date_filters)
+    total_complaints = (await db.execute(total_stmt)).scalar_one()
+    resolved_complaints = (await db.execute(resolved_stmt)).scalar_one()
+    pending_complaints = (await db.execute(pending_stmt)).scalar_one()
+
+    # Solving accuracy: of resident confirmation responses (for complaints in range), % accepted first-try
+    outcome_stmt = (
+        select(ResolutionConfirmation.outcome, func.count())
+        .join(Complaint, ResolutionConfirmation.complaint_id == Complaint.id)
+        .group_by(ResolutionConfirmation.outcome)
+    )
+    if date_filters:
+        outcome_stmt = outcome_stmt.where(*date_filters)
+    outcome_res = await db.execute(outcome_stmt)
+    outcome_counts = {row[0]: row[1] for row in outcome_res.all()}
+    confirmed = outcome_counts.get("confirmed", 0)
+    rejected = outcome_counts.get("rejected", 0)
+    total_responses = confirmed + rejected
+    solving_accuracy_percent = round((confirmed / total_responses) * 100, 1) if total_responses > 0 else None
+
+    return {
+        "complaints_by_property": complaints_by_property,
+        "complaints_by_category": complaints_by_category,
+        "total_residents": role_counts.get("resident", 0),
+        "total_officers": role_counts.get("complaint_officer", 0),
+        "total_staff": role_counts.get("field_staff", 0),
+        "total_admins": role_counts.get("administrator", 0),
+        "total_complaints": total_complaints,
+        "resolved_complaints": resolved_complaints,
+        "pending_complaints": pending_complaints,
+        "solving_accuracy_percent": solving_accuracy_percent,
+        "confirmed_count": confirmed,
+        "rejected_count": rejected,
+    }
+
+
+@router.get("/fund/overview")
+async def get_fund_overview_endpoint(
+    start_date: Optional[datetime.date] = Query(None),
+    end_date: Optional[datetime.date] = Query(None),
+    admin: Profile = Depends(require_role("administrator")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Society maintenance fund balance and expense history - administrator only."""
+    return await get_fund_overview(db, start_date, end_date)

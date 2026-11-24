@@ -23,7 +23,11 @@ export const StaffDashboard: React.FC = () => {
     setLoading(true);
     try {
       const res = await api.getAssignments();
-      setAssignments(res.data.items || []);
+      const items: any[] = res.data.items || [];
+      // Active work first, finished/cancelled history at the bottom
+      const isDone = (s: string) => s === 'completed' || s === 'cancelled';
+      items.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)));
+      setAssignments(items);
     } catch (err) {
       console.error('Failed to load assignments', err);
     } finally {

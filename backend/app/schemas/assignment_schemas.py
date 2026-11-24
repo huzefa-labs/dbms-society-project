@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -10,7 +10,7 @@ class WorkAssignmentCreate(BaseModel):
 
 
 class AssignmentStatusUpdate(BaseModel):
-    status: str = Field(..., description="accepted, in_progress, blocked, completed, cancelled")
+    status: Literal["accepted", "in_progress", "blocked", "completed", "cancelled"]
     notes: Optional[str] = Field(None, max_length=2000)
     completion_notes: Optional[str] = Field(None, max_length=2000)
 

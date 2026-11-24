@@ -90,11 +90,6 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (role === 'administrator' && adminPasscode !== 'society-admin-2026') {
-      setErrorMsg('Invalid administrator security passcode. (Hint: society-admin-2026)');
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const res = await register({
@@ -469,7 +464,7 @@ export const RegisterPage: React.FC = () => {
                     placeholder="Enter society administration passcode"
                     className="mt-1 block w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs"
                   />
-                  <p className="mt-1 text-[11px] text-slate-400">Passcode is: <code className="text-purple-300 font-mono">society-admin-2026</code></p>
+                  <p className="mt-1 text-[11px] text-slate-400">Contact the society management office for the administrator passcode.</p>
                 </div>
               </div>
             )}

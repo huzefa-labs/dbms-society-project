@@ -25,33 +25,42 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const [showStaffPicker, setShowStaffPicker] = useState(false);
+  const [showResidentPicker, setShowResidentPicker] = useState(false);
+
+  const residentOptions = [
+    { key: 'resident', id: '11111111-1111-1111-1111-111111111111', auth_id: 'a1111111-1111-1111-1111-111111111111', full_name: 'Fahad Resident (Flat A-204)', email: 'resident@jauhar.com' },
+    { key: 'resident-a101', id: '11111111-1111-1111-1111-111111111112', auth_id: 'a1111111-1111-1111-1111-111111111112', full_name: 'Ayesha Siddiqui (Flat A-101)', email: 'resident.a101@jauhar.com' },
+    { key: 'resident-a102', id: '11111111-1111-1111-1111-111111111113', auth_id: 'a1111111-1111-1111-1111-111111111113', full_name: 'Bilquis Fatima (Flat A-102)', email: 'resident.a102@jauhar.com' },
+    { key: 'resident-b101', id: '11111111-1111-1111-1111-111111111114', auth_id: 'a1111111-1111-1111-1111-111111111114', full_name: 'Danish Ahmed (Flat B-101)', email: 'resident.b101@jauhar.com' },
+    { key: 'resident-b102', id: '11111111-1111-1111-1111-111111111115', auth_id: 'a1111111-1111-1111-1111-111111111115', full_name: 'Hina Malik (Flat B-102)', email: 'resident.b102@jauhar.com' },
+    { key: 'resident-c201', id: '11111111-1111-1111-1111-111111111116', auth_id: 'a1111111-1111-1111-1111-111111111116', full_name: 'Kamran Yousuf (Flat C-201)', email: 'resident.c201@jauhar.com' },
+  ];
+
+  const fieldStaffOptions = [
+    { key: 'field_staff', id: '33333333-3333-3333-3333-333333333333', auth_id: 'a3333333-3333-3333-3333-333333333333', full_name: 'Imran Khan (Electrician)', email: 'staff@jauhar.com' },
+    { key: 'field_staff-electrician2', id: '33333333-3333-3333-3333-333333333338', auth_id: 'a3333333-3333-3333-3333-333333333338', full_name: 'Farhan Sheikh (Electrician)', email: 'staff.electrician2@jauhar.com' },
+    { key: 'field_staff-water', id: '33333333-3333-3333-3333-333333333334', auth_id: 'a3333333-3333-3333-3333-333333333334', full_name: 'Ahmed Raza (Plumber)', email: 'staff.water@jauhar.com' },
+    { key: 'field_staff-water2', id: '33333333-3333-3333-3333-333333333339', auth_id: 'a3333333-3333-3333-3333-333333333339', full_name: 'Rizwan Ali (Plumber)', email: 'staff.water2@jauhar.com' },
+    { key: 'field_staff-gas', id: '33333333-3333-3333-3333-333333333335', auth_id: 'a3333333-3333-3333-3333-333333333335', full_name: 'Bilal Hussain (Gas Technician)', email: 'staff.gas@jauhar.com' },
+    { key: 'field_staff-gas2', id: '33333333-3333-3333-3333-33333333333a', auth_id: 'a3333333-3333-3333-3333-33333333333a', full_name: 'Usman Tariq (Gas Technician)', email: 'staff.gas2@jauhar.com' },
+    { key: 'field_staff-sewerage', id: '33333333-3333-3333-3333-333333333336', auth_id: 'a3333333-3333-3333-3333-333333333336', full_name: 'Kashif Iqbal (Sewerage Worker)', email: 'staff.sewerage@jauhar.com' },
+    { key: 'field_staff-sewerage2', id: '33333333-3333-3333-3333-33333333333b', auth_id: 'a3333333-3333-3333-3333-33333333333b', full_name: 'Zeeshan Malik (Sewerage Worker)', email: 'staff.sewerage2@jauhar.com' },
+    { key: 'field_staff-streetlight1', id: '33333333-3333-3333-3333-33333333333c', auth_id: 'a3333333-3333-3333-3333-33333333333c', full_name: 'Hamza Siddiqui (Streetlight Technician)', email: 'staff.streetlight1@jauhar.com' },
+    { key: 'field_staff-streetlight2', id: '33333333-3333-3333-3333-33333333333d', auth_id: 'a3333333-3333-3333-3333-33333333333d', full_name: 'Junaid Baig (Streetlight Technician)', email: 'staff.streetlight2@jauhar.com' },
+    { key: 'field_staff-general', id: '33333333-3333-3333-3333-333333333337', auth_id: 'a3333333-3333-3333-3333-333333333337', full_name: 'Waseem Akhtar (General Maintenance)', email: 'staff.general@jauhar.com' },
+  ];
+
   // Quick Role Simulator (Generates verified demo token & profile)
-  const handleQuickRole = async (role: 'resident' | 'complaint_officer' | 'field_staff' | 'administrator') => {
-    // Generate valid mock JWT payload format
+  const handleQuickRole = async (role: 'complaint_officer' | 'administrator') => {
     const demoToken = 'demo-token-' + role;
     const demoProfiles = {
-      resident: {
-        id: '11111111-1111-1111-1111-111111111111',
-        auth_user_id: 'a1111111-1111-1111-1111-111111111111',
-        role: 'resident' as const,
-        full_name: 'Fahad Resident (Flat A-204)',
-        email: 'resident@jauhar.com',
-        is_active: true,
-      },
       complaint_officer: {
         id: '22222222-2222-2222-2222-222222222222',
         auth_user_id: 'a2222222-2222-2222-2222-222222222222',
         role: 'complaint_officer' as const,
         full_name: 'Tariq Mehmood (Complaint Officer)',
         email: 'officer@jauhar.com',
-        is_active: true,
-      },
-      field_staff: {
-        id: '33333333-3333-3333-3333-333333333333',
-        auth_user_id: 'a3333333-3333-3333-3333-333333333333',
-        role: 'field_staff' as const,
-        full_name: 'Imran Khan (Society Electrician)',
-        email: 'staff@jauhar.com',
         is_active: true,
       },
       administrator: {
@@ -64,22 +73,33 @@ export const LoginPage: React.FC = () => {
       },
     };
 
-    const residentInfo = role === 'resident' ? {
-      id: '55555555-5555-5555-5555-555555555555',
-      profile_id: demoProfiles.resident.id,
-      verification_status: 'verified' as const,
-      properties: [
-        {
-          property_id: '97204a2b-91cd-466b-ad18-663ed344ca68',
-          property_number: 'A-204',
-          block_code: 'BLK-A',
-          relationship_type: 'owner',
-          is_primary_contact: true,
-        }
-      ]
-    } : undefined;
+    await setDemoSession(role, demoToken, demoProfiles[role]);
+    navigate('/');
+  };
 
-    await setDemoSession(role, demoToken, demoProfiles[role], residentInfo);
+  const handleQuickResident = async (opt: typeof residentOptions[0]) => {
+    const demoToken = 'demo-token-' + opt.key;
+    await setDemoSession('resident', demoToken, {
+      id: opt.id,
+      auth_user_id: opt.auth_id,
+      role: 'resident',
+      full_name: opt.full_name,
+      email: opt.email,
+      is_active: true,
+    });
+    navigate('/');
+  };
+
+  const handleQuickFieldStaff = async (opt: typeof fieldStaffOptions[0]) => {
+    const demoToken = 'demo-token-' + opt.key;
+    await setDemoSession('field_staff', demoToken, {
+      id: opt.id,
+      auth_user_id: opt.auth_id,
+      role: 'field_staff',
+      full_name: opt.full_name,
+      email: opt.email,
+      is_active: true,
+    });
     navigate('/');
   };
 
@@ -167,7 +187,7 @@ export const LoginPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => handleQuickRole('resident')}
+                onClick={() => setShowResidentPicker((v) => !v)}
                 className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-emerald-950/40 hover:border-emerald-500/60 text-xs font-medium text-slate-200 hover:text-emerald-300 transition-all"
               >
                 <UserCheck className="h-4 w-4 text-emerald-400" />
@@ -185,7 +205,7 @@ export const LoginPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => handleQuickRole('field_staff')}
+                onClick={() => setShowStaffPicker((v) => !v)}
                 className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-indigo-950/40 hover:border-indigo-500/60 text-xs font-medium text-slate-200 hover:text-indigo-300 transition-all"
               >
                 <Wrench className="h-4 w-4 text-indigo-400" />
@@ -201,6 +221,38 @@ export const LoginPage: React.FC = () => {
                 <span>Admin</span>
               </button>
             </div>
+
+            {showResidentPicker && (
+              <div className="mt-2 grid grid-cols-1 gap-1.5 p-2 rounded-xl bg-slate-800/40 border border-slate-700/60">
+                <div className="text-[10px] text-slate-400 px-1">Choose which resident to preview:</div>
+                {residentOptions.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleQuickResident(opt)}
+                    className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-emerald-950/40 hover:text-emerald-300 transition-all"
+                  >
+                    {opt.full_name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showStaffPicker && (
+              <div className="mt-2 grid grid-cols-1 gap-1.5 p-2 rounded-xl bg-slate-800/40 border border-slate-700/60">
+                <div className="text-[10px] text-slate-400 px-1">Choose which field staff to preview:</div>
+                {fieldStaffOptions.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleQuickFieldStaff(opt)}
+                    className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-indigo-950/40 hover:text-indigo-300 transition-all"
+                  >
+                    {opt.full_name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

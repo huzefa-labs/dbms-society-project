@@ -2,6 +2,7 @@ import datetime
 from typing import List
 from sqlalchemy import case, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.entities import (
     Block,
@@ -150,26 +151,35 @@ async def get_staff_workload_report(db: AsyncSession) -> List[StaffWorkloadItem]
 
 
 async def get_utility_performance_report(db: AsyncSession) -> List[UtilityPerformanceItem]:
-    stmt = (
-        select(
-            UtilityCompany.id.label("utility_company_id"),
-            UtilityCompany.name.label("utility_name"),
-            func.count(UtilityCase.id).label("total_cases"),
-            func.count(UtilityCase.first_response_at).label("sample_count"),
-        )
-        .outerjoin(UtilityCase, UtilityCompany.id == UtilityCase.utility_company_id)
-        .group_by(UtilityCompany.id, UtilityCompany.name)
-    )
-
+    stmt = select(UtilityCompany).options(selectinload(UtilityCompany.utility_cases))
     res = await db.execute(stmt)
+    companies = res.scalars().all()
+
     items = []
-    for row in res.all():
+    for company in companies:
+        cases = company.utility_cases
+        first_response_hours = [
+            (c.first_response_at - c.submitted_at).total_seconds() / 3600
+            for c in cases
+            if c.first_response_at is not None
+        ]
+        resolution_hours = [
+            (c.resolved_at - c.submitted_at).total_seconds() / 3600
+            for c in cases
+            if c.resolved_at is not None
+        ]
         items.append(
             UtilityPerformanceItem(
-                utility_company_id=row.utility_company_id,
-                utility_name=row.utility_name,
-                total_cases=row.total_cases,
-                sample_count=row.sample_count,
+                utility_company_id=company.id,
+                utility_name=company.name,
+                total_cases=len(cases),
+                sample_count=len(first_response_hours),
+                avg_first_response_hours=(
+                    sum(first_response_hours) / len(first_response_hours) if first_response_hours else None
+                ),
+                avg_resolution_hours=(
+                    sum(resolution_hours) / len(resolution_hours) if resolution_hours else None
+                ),
             )
         )
     return items

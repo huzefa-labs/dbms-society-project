@@ -125,9 +125,12 @@ async def update_assignment_status(
     if not assignment:
         raise NotFoundError("Work assignment not found.")
 
-    # Authorization: Staff can only update their own assignment (AT-10)
-    if actor_profile.role == "field_staff" and assignment.staff_profile_id != actor_profile.id:
-        raise ForbiddenError("You cannot modify assignments allocated to other staff.")
+    # Authorization: only officers/admins, or the assigned staff member themselves (AT-10)
+    if actor_profile.role == "field_staff":
+        if assignment.staff_profile_id != actor_profile.id:
+            raise ForbiddenError("You cannot modify assignments allocated to other staff.")
+    elif actor_profile.role not in ("complaint_officer", "administrator"):
+        raise ForbiddenError("You are not authorized to modify work assignments.")
 
     old_status = assignment.status
     now = datetime.datetime.now(datetime.timezone.utc)

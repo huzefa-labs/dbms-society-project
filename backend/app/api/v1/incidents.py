@@ -6,6 +6,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.errors import NotFoundError
 from app.core.permissions import require_role
 from app.database import get_db
 from app.models.entities import (
@@ -152,6 +153,8 @@ async def get_incident(
     )
     res = await db.execute(stmt)
     incident = res.scalars().first()
+    if not incident:
+        raise NotFoundError("Incident not found.")
     return build_incident_response(incident)
 
 

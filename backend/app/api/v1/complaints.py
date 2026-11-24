@@ -98,6 +98,12 @@ async def create_complaint(
 ):
     request_id = getattr(request.state, "request_id", None)
 
+    resident: Optional[Resident] = None
+    if profile.role == "resident":
+        res_stmt = select(Resident).where(Resident.profile_id == profile.id)
+        res_exec = await db.execute(res_stmt)
+        resident = res_exec.scalars().first()
+
     # Check Idempotency Key (AT-04)
     if idempotency_key:
         cached_stmt = select(Complaint).where(
@@ -108,13 +114,10 @@ async def create_complaint(
         cached_res = await db.execute(cached_stmt)
         existing = cached_res.scalars().first()
         if existing:
-            detail = await get_complaint_detail(db, existing.id, profile)
+            detail = await get_complaint_detail(db, existing.id, profile, resident)
             return build_complaint_response(detail)
 
     if profile.role == "resident":
-        res_stmt = select(Resident).where(Resident.profile_id == profile.id)
-        res_exec = await db.execute(res_stmt)
-        resident = res_exec.scalars().first()
         if not resident or resident.verification_status != "verified":
             raise ForbiddenError("Resident account is awaiting office verification.")
 
@@ -125,7 +128,7 @@ async def create_complaint(
     else:
         raise ForbiddenError("Staff roles cannot submit complaints.")
 
-    detail = await get_complaint_detail(db, complaint.id, profile)
+    detail = await get_complaint_detail(db, complaint.id, profile, resident)
     return build_complaint_response(detail)
 
 

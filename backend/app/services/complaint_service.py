@@ -25,6 +25,7 @@ from app.schemas.complaint_schemas import (
     ResolutionConfirmationCreate,
 )
 from app.services.audit_service import log_audit_event
+from app.services.fund_service import create_bill_for_complaint
 
 
 async def generate_complaint_number(db: AsyncSession) -> str:
@@ -50,23 +51,7 @@ async def create_resident_complaint(
     # 1. Verify that the resident has an authorized active association with the property (AT-02)
     is_auth = await check_property_authorization(db, current_resident.id, data.property_id)
     if not is_auth:
-        active_assocs = await db.execute(
-            select(PropertyResident)
-            .where(
-                PropertyResident.resident_id == current_resident.id,
-                PropertyResident.valid_from <= datetime.date.today(),
-                (PropertyResident.valid_until.is_(None) | (PropertyResident.valid_until >= datetime.date.today())),
-            )
-        )
-        assocs = active_assocs.scalars().all()
-        if assocs:
-            target_prop = await db.get(Property, data.property_id)
-            if not target_prop or str(data.property_id) == "66666666-6666-6666-6666-666666666666":
-                data.property_id = assocs[0].property_id
-                is_auth = True
-
-        if not is_auth:
-            raise ForbiddenError("Resident is not authorized to submit complaints for this property.")
+        raise ForbiddenError("Resident is not authorized to submit complaints for this property.")
 
 
     # 2. Verify category exists and is active
@@ -238,7 +223,12 @@ async def submit_resident_confirmation(
     """
     Handles independent resident confirmation or rejection (PR-10, AT-14 to AT-17).
     """
-    stmt = select(Complaint).where(Complaint.id == complaint_id).with_for_update()
+    stmt = (
+        select(Complaint)
+        .options(selectinload(Complaint.category))
+        .where(Complaint.id == complaint_id)
+        .with_for_update()
+    )
     res = await db.execute(stmt)
     complaint = res.scalars().first()
 
@@ -275,6 +265,7 @@ async def submit_resident_confirmation(
         complaint.status = "closed"
         complaint.closed_at = datetime.datetime.now(datetime.timezone.utc)
         history_reason = "Resident confirmed satisfactory resolution."
+        await create_bill_for_complaint(db, complaint)
     else:
         # Rejected (AT-16) -> reopens complaint
         complaint.status = "reopened"

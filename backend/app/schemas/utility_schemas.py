@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -32,7 +32,7 @@ class UtilityCaseCreate(BaseModel):
 
 
 class UtilityCaseUpdateCreate(BaseModel):
-    direction: str = Field(..., description="outbound, inbound, internal_note")
+    direction: Literal["outbound", "inbound", "internal_note"]
     update_type: str = Field(default="status_update", max_length=40)
     message: str = Field(..., min_length=2, max_length=5000)
     provider_event_at: Optional[datetime] = None

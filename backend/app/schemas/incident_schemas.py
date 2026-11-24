@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -8,13 +8,16 @@ class IncidentCreate(BaseModel):
     category_id: uuid.UUID
     title: str = Field(..., min_length=5, max_length=180)
     description: str = Field(..., min_length=5, max_length=5000)
-    priority: str = Field(default="normal")
+    priority: Literal["normal", "high", "urgent", "emergency"] = "normal"
     area_description: Optional[str] = Field(None, max_length=500)
     complaint_ids: List[uuid.UUID] = []
 
 
 class IncidentStatusUpdate(BaseModel):
-    status: str = Field(..., description="open, triaged, assigned, in_progress, awaiting_external, resolved, closed, reopened, cancelled")
+    status: Literal[
+        "open", "triaged", "assigned", "in_progress",
+        "awaiting_external", "resolved", "closed", "reopened", "cancelled",
+    ]
     reason: Optional[str] = Field(None, max_length=1000)
 
 

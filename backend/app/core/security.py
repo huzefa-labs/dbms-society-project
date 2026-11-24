@@ -15,6 +15,36 @@ DEMO_TOKENS = {
         "role": "authenticated",
         "aud": "authenticated",
     },
+    "demo-token-resident-a101": {
+        "sub": "a1111111-1111-1111-1111-111111111112",
+        "email": "resident.a101@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-resident-a102": {
+        "sub": "a1111111-1111-1111-1111-111111111113",
+        "email": "resident.a102@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-resident-b101": {
+        "sub": "a1111111-1111-1111-1111-111111111114",
+        "email": "resident.b101@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-resident-b102": {
+        "sub": "a1111111-1111-1111-1111-111111111115",
+        "email": "resident.b102@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-resident-c201": {
+        "sub": "a1111111-1111-1111-1111-111111111116",
+        "email": "resident.c201@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
     "demo-token-complaint_officer": {
         "sub": "a2222222-2222-2222-2222-222222222222",
         "email": "officer@jauhar.com",
@@ -24,6 +54,66 @@ DEMO_TOKENS = {
     "demo-token-field_staff": {
         "sub": "a3333333-3333-3333-3333-333333333333",
         "email": "staff@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-water": {
+        "sub": "a3333333-3333-3333-3333-333333333334",
+        "email": "staff.water@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-gas": {
+        "sub": "a3333333-3333-3333-3333-333333333335",
+        "email": "staff.gas@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-sewerage": {
+        "sub": "a3333333-3333-3333-3333-333333333336",
+        "email": "staff.sewerage@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-general": {
+        "sub": "a3333333-3333-3333-3333-333333333337",
+        "email": "staff.general@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-electrician2": {
+        "sub": "a3333333-3333-3333-3333-333333333338",
+        "email": "staff.electrician2@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-water2": {
+        "sub": "a3333333-3333-3333-3333-333333333339",
+        "email": "staff.water2@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-gas2": {
+        "sub": "a3333333-3333-3333-3333-33333333333a",
+        "email": "staff.gas2@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-sewerage2": {
+        "sub": "a3333333-3333-3333-3333-33333333333b",
+        "email": "staff.sewerage2@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-streetlight1": {
+        "sub": "a3333333-3333-3333-3333-33333333333c",
+        "email": "staff.streetlight1@jauhar.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+    },
+    "demo-token-field_staff-streetlight2": {
+        "sub": "a3333333-3333-3333-3333-33333333333d",
+        "email": "staff.streetlight2@jauhar.com",
         "role": "authenticated",
         "aud": "authenticated",
     },
@@ -53,8 +143,11 @@ def verify_supabase_jwt(token: str) -> Dict[str, Any]:
     if not token:
         raise UnauthorizedError("Missing authentication token")
 
-    # In local development or smoke-testing preview, recognize demo tokens directly
-    if token in DEMO_TOKENS:
+    is_production = settings.APP_ENV.lower() == "production"
+
+    # In local development or smoke-testing preview, recognize demo tokens directly.
+    # Never honor these in production - they are publicly known strings.
+    if not is_production and token in DEMO_TOKENS:
         return DEMO_TOKENS[token]
 
     # In local development/testing with TEST_SECRET or fallback
@@ -99,7 +192,10 @@ def verify_supabase_jwt(token: str) -> Dict[str, Any]:
             )
             return payload
         except jwt.InvalidSignatureError:
-            if secret != "test-secret":
+            # The "test-secret" fallback exists only so locally-generated test/dev
+            # tokens (see create_test_jwt) verify without real Supabase infrastructure.
+            # It must never be trusted in production - that string is public (in source).
+            if not is_production and secret != "test-secret":
                 return jwt.decode(token, "test-secret", **decode_kwargs)
             raise
         except jwt.ExpiredSignatureError:

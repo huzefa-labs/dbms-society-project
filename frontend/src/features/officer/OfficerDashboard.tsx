@@ -13,6 +13,7 @@ import {
 export const OfficerDashboard: React.FC = () => {
   const [complaints, setComplaints] = useState<any[]>([]);
   const [incidents, setIncidents] = useState<any[]>([]);
+  const [assignments, setAssignments] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [utilities, setUtilities] = useState<any[]>([]);
   const [staffUsers, setStaffUsers] = useState<any[]>([]);
@@ -56,7 +57,7 @@ export const OfficerDashboard: React.FC = () => {
 
   const loadData = async () => {
     try {
-      const [cRes, incRes, catRes, uRes, staffRes, pRes, rRes] = await Promise.all([
+      const [cRes, incRes, catRes, uRes, staffRes, pRes, rRes, asgRes] = await Promise.all([
         api.getComplaints(),
         api.getIncidents(),
         api.getCategories(),
@@ -64,9 +65,11 @@ export const OfficerDashboard: React.FC = () => {
         api.getUsers({ role: 'field_staff' }),
         api.getProperties(),
         api.getUsers({ role: 'resident' }),
+        api.getAssignments(),
       ]);
       setComplaints(cRes.data.items || []);
       setIncidents(incRes.data.items || []);
+      setAssignments(asgRes.data.items || []);
       setCategories(catRes.data || []);
       setUtilities(uRes.data || []);
       setStaffUsers(staffRes.data.items || []);
@@ -189,6 +192,32 @@ export const OfficerDashboard: React.FC = () => {
   };
 
   const urgentComplaints = complaints.filter((c) => c.is_urgent && c.status !== 'closed' && c.status !== 'cancelled');
+  const visibleComplaints = statusFilter ? complaints.filter((c) => c.status === statusFilter) : complaints;
+
+  const getLatestAssignmentForIncident = (incidentId: string) => {
+    const matches = assignments.filter((a) => a.incident_id === incidentId);
+    if (matches.length === 0) return null;
+    return matches.reduce((latest, a) => (new Date(a.assigned_at) > new Date(latest.assigned_at) ? a : latest));
+  };
+
+  // Maps a complaint/incident category to the trade keyword used in staff names, so the
+  // right specialist (Plumber for Water, Gas Technician for Gas, etc.) is suggested first.
+  const categoryTradeKeyword: Record<string, string> = {
+    Electricity: 'Electrician',
+    Water: 'Plumber',
+    Gas: 'Gas Technician',
+    Sewerage: 'Sewerage Worker',
+    Streetlights: 'Streetlight Technician',
+    Others: 'General Maintenance',
+  };
+
+  const getSortedStaffForCategory = (categoryName?: string) => {
+    const keyword = categoryName ? categoryTradeKeyword[categoryName] : undefined;
+    if (!keyword) return staffUsers;
+    const matching = staffUsers.filter((s) => s.full_name.includes(keyword));
+    const others = staffUsers.filter((s) => !s.full_name.includes(keyword));
+    return [...matching, ...others];
+  };
 
   return (
     <div className="space-y-6">
@@ -202,16 +231,6 @@ export const OfficerDashboard: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {selectedComplaintIds.length > 0 && (
-            <button
-              onClick={() => setShowIncidentModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
-            >
-              <Layers className="h-4 w-4" />
-              <span>Group ({selectedComplaintIds.length}) into Incident</span>
-            </button>
-          )}
-
           <button
             onClick={() => setShowOfflineModal(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
@@ -259,11 +278,20 @@ export const OfficerDashboard: React.FC = () => {
           <div className="flex items-center gap-2">
             <h2 className="font-bold text-slate-800 text-sm">Complaint Triage Queue</h2>
             <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">
-              {complaints.length} Total
+              {visibleComplaints.length} of {complaints.length}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
+            {selectedComplaintIds.length > 0 && (
+              <button
+                onClick={() => setShowIncidentModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors animate-pulse"
+              >
+                <Layers className="h-4 w-4" />
+                <span>Group ({selectedComplaintIds.length}) into Incident</span>
+              </button>
+            )}
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -295,7 +323,7 @@ export const OfficerDashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {complaints.map((c) => (
+              {visibleComplaints.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50 transition-colors">
                   <td className="p-3 text-center">
                     <input
@@ -356,7 +384,11 @@ export const OfficerDashboard: React.FC = () => {
                   {inc.status !== 'resolved' && inc.status !== 'closed' && (
                     <>
                       <button
-                        onClick={() => setAssignIncidentId(inc.id)}
+                        onClick={() => {
+                          const sorted = getSortedStaffForCategory(inc.category_name);
+                          if (sorted.length) setSelectedStaffId(sorted[0].id);
+                          setAssignIncidentId(inc.id);
+                        }}
                         className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold flex items-center gap-1"
                       >
                         <Wrench className="h-3.5 w-3.5" />
@@ -391,6 +423,28 @@ export const OfficerDashboard: React.FC = () => {
                 <span>Linked Complaints: <strong className="text-slate-700">{inc.linked_complaint_count}</strong></span>
                 {inc.area_description && <span>Area: <strong className="text-slate-700">{inc.area_description}</strong></span>}
               </div>
+
+              {(() => {
+                const asg = getLatestAssignmentForIncident(inc.id);
+                if (!asg) return null;
+                return (
+                  <div className="mt-3 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-xs">
+                    <div className="font-semibold text-indigo-900">
+                      Field Staff ({asg.staff_name}) — Status: <span className="uppercase">{asg.status.replace('_', ' ')}</span>
+                    </div>
+                    {asg.completion_notes && (
+                      <p className="mt-1 text-indigo-800">
+                        <strong>Completion Notes:</strong> {asg.completion_notes}
+                      </p>
+                    )}
+                    {!asg.completion_notes && asg.updates?.length > 0 && (
+                      <p className="mt-1 text-indigo-800">
+                        <strong>Latest Note:</strong> {asg.updates[asg.updates.length - 1].message}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>
@@ -494,7 +548,13 @@ export const OfficerDashboard: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Assign Field Staff</h3>
-            <p className="text-xs text-slate-500 mt-1">Allocate work assignment to active society staff.</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Allocate work assignment to active society staff.
+              {(() => {
+                const inc = incidents.find((i) => i.id === assignIncidentId);
+                return inc?.category_name ? ` Recommended specialist for "${inc.category_name}" shown first.` : '';
+              })()}
+            </p>
 
             <div className="mt-4 space-y-4">
               <div>
@@ -504,7 +564,7 @@ export const OfficerDashboard: React.FC = () => {
                   onChange={(e) => setSelectedStaffId(e.target.value)}
                   className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
                 >
-                  {staffUsers.map((s) => (
+                  {getSortedStaffForCategory(incidents.find((i) => i.id === assignIncidentId)?.category_name).map((s) => (
                     <option key={s.id} value={s.id}>{s.full_name} ({s.phone || 'Staff'})</option>
                   ))}
                 </select>

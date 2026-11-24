@@ -150,6 +150,10 @@ export const api = {
     apiClient.patch(`/admin/users/${profileId}/role`, { role }),
   getAuditLogs: (params?: { page?: number; entity_type?: string }) =>
     apiClient.get('/admin/audit-logs', { params }),
+  getAdminAnalytics: (params?: { start_date?: string; end_date?: string }) =>
+    apiClient.get('/admin/analytics/overview', { params }),
+  getFundOverview: (params?: { start_date?: string; end_date?: string }) =>
+    apiClient.get('/admin/fund/overview', { params }),
 
   // Attachments
   registerAttachment: (data: {

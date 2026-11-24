@@ -11,6 +11,7 @@ from app.database import get_db
 from app.models.entities import Block, Category, Profile, Property
 from app.schemas.society_schemas import (
     BlockResponse,
+    CategoryCreate,
     CategoryResponse,
     PropertyCreate,
     PropertyResponse,
@@ -122,3 +123,20 @@ async def list_categories(
     stmt = stmt.order_by(Category.name)
     res = await db.execute(stmt)
     return res.scalars().all()
+
+
+@router.post("/categories", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
+async def create_category(
+    data: CategoryCreate,
+    admin: Profile = Depends(require_role("administrator", "complaint_officer")),
+    db: AsyncSession = Depends(get_db),
+):
+    existing = await db.execute(select(Category).where(Category.name == data.name))
+    if existing.scalars().first():
+        raise ConflictError(f"Category '{data.name}' already exists.")
+
+    category = Category(id=uuid.uuid4(), name=data.name, description=data.description, is_active=data.is_active)
+    db.add(category)
+    await db.commit()
+    await db.refresh(category)
+    return category

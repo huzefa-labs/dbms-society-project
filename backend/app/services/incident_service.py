@@ -281,17 +281,26 @@ async def update_incident_status(
                     complaint.status = "pending_confirmation"
                     complaint.resolved_reported_at = now
 
+                    resolution_summary = reason or f"Incident {incident.incident_number} resolved by field team/officer"
                     db.add(
                         ComplaintStatusHistory(
                             complaint_id=complaint.id,
                             old_status=old_c_status,
                             new_status="pending_confirmation",
                             changed_by_profile_id=officer_profile.id,
-                            reason=f"Incident {incident.incident_number} resolved by field team/officer",
+                            reason=resolution_summary,
                         )
                     )
     elif new_status == "closed":
-        # Incident close check: ensure no active complaints are still pending confirmation
+        # Incident close check: every actively-linked complaint must already be resolved
+        # (closed/cancelled) before the incident itself can close - an officer cannot skip
+        # the resident confirmation step by closing the incident out from under it.
+        for link in incident.complaint_links:
+            if link.unlinked_at is None and link.complaint.status not in ("closed", "cancelled"):
+                raise ConflictError(
+                    f"Cannot close incident: complaint {link.complaint.complaint_number} is still "
+                    f"'{link.complaint.status}' and has not been confirmed/closed by the resident."
+                )
         incident.status = "closed"
         incident.closed_at = now
     else:

@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     Integer,
     JSON,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -488,3 +489,38 @@ class Attachment(Base):
     )
 
     uploader = relationship("Profile", foreign_keys=[uploader_profile_id])
+
+
+class SocietyFund(Base):
+    """Singleton row holding the society's monthly maintenance budget."""
+
+    __tablename__ = "society_funds"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    monthly_budget = Column(Numeric(12, 2), nullable=False, default=70000)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+    transactions = relationship("FundTransaction", back_populates="fund", cascade="all, delete-orphan")
+
+
+class FundTransaction(Base):
+    """An expense (bill) deducted from the society fund, generated when a complaint is resolved."""
+
+    __tablename__ = "fund_transactions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    fund_id = Column(UUID(as_uuid=True), ForeignKey("society_funds.id", ondelete="RESTRICT"), nullable=False)
+    complaint_id = Column(UUID(as_uuid=True), ForeignKey("complaints.id", ondelete="RESTRICT"), nullable=True)
+    category_id = Column(UUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
+    amount = Column(Numeric(12, 2), nullable=False)
+    description = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="chk_fund_transaction_amount_positive"),
+    )
+
+    fund = relationship("SocietyFund", back_populates="transactions")
+    complaint = relationship("Complaint")
+    category = relationship("Category")

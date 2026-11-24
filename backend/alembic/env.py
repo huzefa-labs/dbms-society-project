@@ -12,6 +12,7 @@ if str(backend_dir) not in sys.path:
 
 from app.core.config import get_settings  # noqa: E402
 from app.database import Base  # noqa: E402
+from app.models import entities  # noqa: E402,F401 - import required to register all models on Base.metadata
 
 config = context.config
 settings = get_settings()
