@@ -56,11 +56,17 @@ d:\DBMS Project/
 ## Getting Started
 
 ### 1. Environment Setup
-Copy the configuration template:
+This repo is public, so `.env` files are intentionally **not** committed (they're in `.gitignore`) -
+anyone on the team must create their own locally from the templates and fill in the real
+Supabase project credentials (ask a teammate for these, don't post them anywhere public):
 ```bash
 cp .env.example .env
+cp .env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
-Fill in your Supabase project credentials (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, etc.).
+Fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, etc.
+in each copy. All three environment files point at the same shared Supabase project, so
+everyone on the team sees the same data.
 
 ### 2. Backend Setup
 ```bash
