@@ -8,12 +8,14 @@ import {
   PhoneCall,
   Truck,
   Wrench,
+  Paperclip,
 } from 'lucide-react';
 
 export const OfficerDashboard: React.FC = () => {
   const [complaints, setComplaints] = useState<any[]>([]);
   const [incidents, setIncidents] = useState<any[]>([]);
   const [assignments, setAssignments] = useState<any[]>([]);
+  const [attachmentsByComplaint, setAttachmentsByComplaint] = useState<Record<string, any[]>>({});
   const [categories, setCategories] = useState<any[]>([]);
   const [utilities, setUtilities] = useState<any[]>([]);
   const [staffUsers, setStaffUsers] = useState<any[]>([]);
@@ -67,7 +69,8 @@ export const OfficerDashboard: React.FC = () => {
         api.getUsers({ role: 'resident' }),
         api.getAssignments(),
       ]);
-      setComplaints(cRes.data.items || []);
+      const loadedComplaints = cRes.data.items || [];
+      setComplaints(loadedComplaints);
       setIncidents(incRes.data.items || []);
       setAssignments(asgRes.data.items || []);
       setCategories(catRes.data || []);
@@ -75,6 +78,13 @@ export const OfficerDashboard: React.FC = () => {
       setStaffUsers(staffRes.data.items || []);
       setProperties(pRes.data || []);
       setResidents(rRes.data.items || []);
+
+      const attachmentEntries = await Promise.all(
+        loadedComplaints.map((c: any) =>
+          api.getAttachments('complaint', c.id).then((r) => [c.id, r.data] as const).catch(() => [c.id, []] as const)
+        )
+      );
+      setAttachmentsByComplaint(Object.fromEntries(attachmentEntries));
 
       if (catRes.data?.length) {
         setIncidentCatId(catRes.data[0].id);
@@ -319,6 +329,7 @@ export const OfficerDashboard: React.FC = () => {
                 <th className="p-3">Intake</th>
                 <th className="p-3">Status</th>
                 <th className="p-3">Linked Incident</th>
+                <th className="p-3">Evidence</th>
                 <th className="p-3">Date</th>
               </tr>
             </thead>
@@ -347,6 +358,27 @@ export const OfficerDashboard: React.FC = () => {
                       </span>
                     ) : (
                       <span className="text-slate-400 italic">Unassigned</span>
+                    )}
+                  </td>
+                  <td className="p-3">
+                    {attachmentsByComplaint[c.id]?.length > 0 ? (
+                      <div className="flex items-center gap-1">
+                        {attachmentsByComplaint[c.id].map((att: any) => (
+                          <a
+                            key={att.id}
+                            href={att.download_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={att.file_name}
+                            className="text-indigo-600 hover:text-indigo-800"
+                          >
+                            <Paperclip className="h-3.5 w-3.5" />
+                          </a>
+                        ))}
+                        <span className="text-slate-400">({attachmentsByComplaint[c.id].length})</span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-300">—</span>
                     )}
                   </td>
                   <td className="p-3 text-slate-400 font-mono text-[11px]">

@@ -156,13 +156,16 @@ export const api = {
     apiClient.get('/admin/fund/overview', { params }),
 
   // Attachments
-  registerAttachment: (data: {
-    entity_type: string;
-    entity_id: string;
-    file_name: string;
-    storage_path: string;
-    mime_type: string;
-    file_size_bytes: number;
-  }) => apiClient.post('/attachments', data),
+  uploadAttachment: (entityType: string, entityId: string, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient.post(
+      `/attachments/upload?entity_type=${entityType}&entity_id=${entityId}`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+  },
+  getAttachments: (entityType: string, entityId: string) =>
+    apiClient.get('/attachments', { params: { entity_type: entityType, entity_id: entityId } }),
   getAttachmentDownloadUrl: (id: string) => apiClient.get(`/attachments/${id}/url`),
 };
