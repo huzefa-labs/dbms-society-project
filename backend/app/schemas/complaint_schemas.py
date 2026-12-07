@@ -40,6 +40,7 @@ class ComplaintStatusHistoryResponse(BaseModel):
 class ResolutionConfirmationCreate(BaseModel):
     outcome: str = Field(..., description="confirmed or rejected")
     feedback: Optional[str] = Field(None, max_length=2000)
+    rating: Optional[int] = Field(None, ge=1, le=5, description="1-5 star rating for the work done, only meaningful when confirmed")
 
     @field_validator("outcome")
     @classmethod
@@ -57,6 +58,7 @@ class ResolutionConfirmationResponse(BaseModel):
     cycle_number: int
     outcome: str
     feedback: Optional[str] = None
+    rating: Optional[int] = None
     responded_at: datetime
 
 

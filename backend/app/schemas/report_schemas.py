@@ -27,6 +27,10 @@ class StaffWorkloadItem(BaseModel):
     in_progress_count: int
     blocked_count: int
     total_active: int
+    avg_resolution_hours: Optional[float] = None
+    completed_count: int = 0
+    avg_rating: Optional[float] = None
+    rating_count: int = 0
 
 
 class UtilityPerformanceItem(BaseModel):

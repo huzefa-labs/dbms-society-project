@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { api } from '../../api/client';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { Modal } from '../../components/common/Modal';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -126,9 +128,10 @@ export const OfficerDashboard: React.FC = () => {
       setSelectedComplaintIds([]);
       setIncidentTitle('');
       setIncidentDesc('');
+      toast.success('Incident created and complaints linked.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to create incident');
+      toast.error(err.response?.data?.message || 'Failed to create incident');
     }
   };
 
@@ -138,9 +141,10 @@ export const OfficerDashboard: React.FC = () => {
       await api.assignStaff(assignIncidentId, selectedStaffId, assignNotes);
       setAssignIncidentId(null);
       setAssignNotes('');
+      toast.success('Staff member dispatched.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to assign staff');
+      toast.error(err.response?.data?.message || 'Failed to assign staff');
     }
   };
 
@@ -155,9 +159,10 @@ export const OfficerDashboard: React.FC = () => {
       setUtilityIncidentId(null);
       setExternalRef('');
       setExpectedDueDate('');
+      toast.success('Utility case lodged.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to lodge utility case');
+      toast.error(err.response?.data?.message || 'Failed to lodge utility case');
     }
   };
 
@@ -177,9 +182,10 @@ export const OfficerDashboard: React.FC = () => {
       setOfflineDesc('');
       setOfflineUrgent(false);
       setOfflineUrgentReason('');
+      toast.success('Offline complaint recorded.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to record offline complaint');
+      toast.error(err.response?.data?.message || 'Failed to record offline complaint');
     }
   };
 
@@ -188,10 +194,10 @@ export const OfficerDashboard: React.FC = () => {
     if (!reason) return;
     try {
       await api.updateIncidentStatus(incidentId, 'resolved', reason);
-      alert('Incident marked resolved! All eligible linked complaints moved to Pending Confirmation.');
+      toast.success('Incident marked resolved. Linked complaints moved to Pending Confirmation.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to update incident status');
+      toast.error(err.response?.data?.message || 'Failed to update incident status');
     }
   };
 
@@ -234,7 +240,7 @@ export const OfficerDashboard: React.FC = () => {
       {/* Top Header */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Complaint Officer Operations</h1>
+          <h1 className="text-xl font-display font-semibold text-slate-900 tracking-tight">Complaint Officer Operations</h1>
           <p className="text-xs text-slate-500 mt-1">
             Triage complaints, group shared faults into incidents, dispatch internal staff, and coordinate external utilities.
           </p>
@@ -243,7 +249,7 @@ export const OfficerDashboard: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowOfflineModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-sm transition-all duration-300 ease-smooth hover:-translate-y-0.5 hover:shadow-md"
           >
             <PhoneCall className="h-4 w-4" />
             <span>Record Offline Intake</span>
@@ -255,7 +261,7 @@ export const OfficerDashboard: React.FC = () => {
       {urgentComplaints.length > 0 && (
         <div className="bg-rose-50 border-2 border-rose-300 p-5 rounded-xl shadow-sm">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="h-6 w-6 text-rose-600 shrink-0 animate-bounce" />
+            <AlertTriangle className="h-6 w-6 text-rose-600 shrink-0 animate-pulse" />
             <div>
               <h3 className="text-sm font-bold text-rose-900">
                 CRITICAL SAFETY ESCALATIONS ({urgentComplaints.length})
@@ -283,10 +289,10 @@ export const OfficerDashboard: React.FC = () => {
       )}
 
       {/* Triage & Complaints Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h2 className="font-bold text-slate-800 text-sm">Complaint Triage Queue</h2>
+            <h2 className="font-display font-semibold text-slate-800 text-sm">Complaint Triage Queue</h2>
             <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">
               {visibleComplaints.length} of {complaints.length}
             </span>
@@ -341,7 +347,7 @@ export const OfficerDashboard: React.FC = () => {
                       type="checkbox"
                       checked={selectedComplaintIds.includes(c.id)}
                       onChange={() => toggleSelectComplaint(c.id)}
-                      className="rounded border-slate-300 text-emerald-600"
+                      className="rounded border-slate-300 text-terracotta-600"
                     />
                   </td>
                   <td className="p-3 font-mono font-bold text-slate-900">{c.complaint_number}</td>
@@ -392,11 +398,11 @@ export const OfficerDashboard: React.FC = () => {
       </div>
 
       {/* Incidents Management Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-indigo-600" />
-            <h2 className="font-bold text-slate-800 text-sm">Active Society Incidents</h2>
+            <span className="icon-tile bg-indigo-50"><Layers className="h-4 w-4 text-indigo-600" /></span>
+            <h2 className="font-display font-semibold text-slate-800 text-sm">Active Society Incidents</h2>
           </div>
         </div>
 
@@ -437,7 +443,7 @@ export const OfficerDashboard: React.FC = () => {
 
                       <button
                         onClick={() => handleResolveIncident(inc.id)}
-                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold flex items-center gap-1 shadow-sm"
+                        className="px-2.5 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold flex items-center gap-1 shadow-sm"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>Mark Resolved</span>
@@ -483,8 +489,7 @@ export const OfficerDashboard: React.FC = () => {
       </div>
 
       {/* Group Complaints into Incident Modal */}
-      {showIncidentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={showIncidentModal}>
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
             <h3 className="text-lg font-bold text-slate-900">Group Complaints into Shared Incident</h3>
             <p className="text-xs text-slate-500 mt-1">
@@ -572,12 +577,10 @@ export const OfficerDashboard: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Assign Staff Dialog */}
-      {assignIncidentId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={!!assignIncidentId}>
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Assign Field Staff</h3>
             <p className="text-xs text-slate-500 mt-1">
@@ -624,19 +627,17 @@ export const OfficerDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleAssignStaff}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold"
+                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-md text-xs font-semibold"
                 >
                   Dispatch Staff
                 </button>
               </div>
             </div>
           </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Lodge Utility Case Dialog */}
-      {utilityIncidentId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={!!utilityIncidentId}>
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Route to External Utility Provider</h3>
             <p className="text-xs text-slate-500 mt-1">Lodge tracking case with K-Electric, SSGC, or Water Board.</p>
@@ -694,11 +695,9 @@ export const OfficerDashboard: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
-      )}
+      </Modal>
       {/* Offline Intake Registration Modal (PR-12) */}
-      {showOfflineModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={showOfflineModal}>
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Record Offline Complaint (Walk-in / Phone / WhatsApp)</h3>
             <p className="text-xs text-slate-500 mt-1">Official intake for resident complaints received outside the portal.</p>
@@ -816,8 +815,7 @@ export const OfficerDashboard: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 };

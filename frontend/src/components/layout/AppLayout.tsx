@@ -1,9 +1,12 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/auth';
+import { CursorGlow } from '../common/CursorGlow';
+import { YouTubeBackground } from '../common/YouTubeBackground';
 import {
   AlertTriangle,
   BarChart3,
+  CalendarCheck,
   FileText,
   LogOut,
   Users,
@@ -31,6 +34,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     { path: '/admin', label: 'Society & Users', icon: Users, roles: ['administrator'] },
     // Reports routes
     { path: '/reports', label: 'Analytics & KPIs', icon: BarChart3, roles: ['complaint_officer', 'administrator'] },
+    // Facility booking routes
+    { path: '/bookings', label: 'Book a Facility', icon: CalendarCheck, roles: ['resident', 'complaint_officer', 'administrator'] },
   ];
 
   const allowedNav = navItems.filter((item) => profile && item.roles.includes(profile.role));
@@ -41,17 +46,29 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      {/* Top Header */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col bg-slate-50 relative overflow-hidden">
+      <CursorGlow />
+      {/* Real society/drone footage, played through YouTube's own embed player —
+          muted, looped, slowed down, and faded back so it reads as ambient
+          motion behind the cards rather than something demanding attention. */}
+      <YouTubeBackground videoId="8jT9ygmMvMg" opacity={0.3} playbackRate={0.5} />
+      {/* Ambient floating color accents — decorative, behind all content */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-0">
+        <div className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-terracotta-300/30 blur-3xl animate-float-slow" />
+        <div className="absolute top-1/3 -right-32 h-[28rem] w-[28rem] rounded-full bg-amber-200/35 blur-3xl animate-float-slow-reverse" />
+        <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-rose-200/25 blur-3xl animate-float-slow" />
+      </div>
+
+      {/* Top Header — floating glass bar */}
+      <header className="sticky top-3 z-30 px-3 sm:px-4 lg:px-6 pt-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between rounded-2xl bg-slate-900/75 backdrop-blur-xl border border-white/10 shadow-xl shadow-slate-900/20 text-white">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-emerald-600 flex items-center justify-center font-bold text-white shadow-inner">
-              GS
+            <div className="h-9 w-9 rounded-lg bg-terracotta-600 flex items-center justify-center font-bold text-white shadow-inner">
+              DS
             </div>
             <div>
-              <span className="font-semibold text-base sm:text-lg tracking-tight block">
-                Gulistan-e-Jauhar Society
+              <span className="font-display font-semibold text-base sm:text-lg tracking-tight block">
+                Diamond Society
               </span>
               <span className="text-xs text-slate-400 block -mt-1 font-mono">
                 Complaint Management System
@@ -63,7 +80,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             {profile && (
               <div className="text-right hidden sm:block">
                 <div className="text-sm font-medium text-slate-200">{profile.full_name}</div>
-                <div className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
+                <div className="text-xs font-semibold text-terracotta-400 uppercase tracking-wider">
                   {formatRole(profile.role)}
                 </div>
               </div>
@@ -71,7 +88,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
             <button
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-md transition-colors border border-slate-700"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 rounded-md transition-colors border border-white/10"
               title="Sign Out"
             >
               <LogOut className="h-4 w-4" />
@@ -82,7 +99,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       </header>
 
       {/* Main Body */}
-      <div className="flex-1 flex max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 gap-6">
+      <div className="relative z-10 flex-1 flex max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 gap-6">
         {/* Navigation Sidebar */}
         <aside className="w-56 shrink-0 hidden md:block">
           <nav className="space-y-1 sticky top-24">
@@ -93,10 +110,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all duration-300 ease-smooth ${
                     isActive
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      ? 'bg-terracotta-600 text-white shadow-lg shadow-terracotta-900/25'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white hover:shadow-md hover:translate-x-0.5'
                   }`}
                 >
                   <Icon className="h-4 w-4" />

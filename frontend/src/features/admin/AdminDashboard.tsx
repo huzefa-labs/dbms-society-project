@@ -1,19 +1,28 @@
 import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { api } from '../../api/client';
+import { exportToCsv } from '../../lib/exportCsv';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { Modal } from '../../components/common/Modal';
 import {
+  ArrowUpRight,
+  Download,
   Home,
+  Megaphone,
   Plus,
   RefreshCw,
   Shield,
+  Trash2,
   Users,
   Building,
   BarChart3,
+  Vote,
   Wallet,
 } from 'lucide-react';
 
 
 export const AdminDashboard: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'users' | 'properties' | 'audit' | 'analytics' | 'fund'>('analytics');
+  const [activeTab, setActiveTab] = useState<'users' | 'properties' | 'audit' | 'analytics' | 'fund' | 'community'>('analytics');
   const [users, setUsers] = useState<any[]>([]);
   const [properties, setProperties] = useState<any[]>([]);
   const [occupancy, setOccupancy] = useState<any[]>([]);
@@ -82,6 +91,108 @@ export const AdminDashboard: React.FC = () => {
   const [newPropNote, setNewPropNote] = useState('');
   const [creatingProp, setCreatingProp] = useState(false);
 
+  // Community: Announcements & Polls
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [polls, setPolls] = useState<any[]>([]);
+  const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
+  const [newAnnTitle, setNewAnnTitle] = useState('');
+  const [newAnnBody, setNewAnnBody] = useState('');
+  const [newAnnSeverity, setNewAnnSeverity] = useState<'info' | 'warning' | 'event'>('info');
+  const [creatingAnn, setCreatingAnn] = useState(false);
+  const [showPollModal, setShowPollModal] = useState(false);
+  const [newPollQuestion, setNewPollQuestion] = useState('');
+  const [newPollOptions, setNewPollOptions] = useState(['', '']);
+  const [creatingPoll, setCreatingPoll] = useState(false);
+
+  // Society Dues
+  const [dues, setDues] = useState<any[]>([]);
+  const [duesAmount, setDuesAmount] = useState('3000');
+  const [generatingDues, setGeneratingDues] = useState(false);
+
+  const loadDuesData = async () => {
+    try {
+      const dRes = await api.getAllDues();
+      setDues(dRes.data || []);
+    } catch (err) {
+      console.error('Failed to load dues', err);
+    }
+  };
+
+  const handleGenerateDues = async () => {
+    setGeneratingDues(true);
+    try {
+      const today = new Date();
+      const billingMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+      const res = await api.generateDues({ amount_per_unit: Number(duesAmount), billing_month: billingMonth });
+      toast.success(`Generated ${res.data.created} bill(s); ${res.data.skipped_already_billed} already billed this month.`);
+      await loadDuesData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to generate dues.');
+    } finally {
+      setGeneratingDues(false);
+    }
+  };
+
+  const handleMarkDuePaid = async (dueId: string, newStatus: 'paid' | 'unpaid') => {
+    try {
+      await api.updateDueStatus(dueId, newStatus);
+      toast.success(`Marked as ${newStatus}.`);
+      await loadDuesData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to update due status.');
+    }
+  };
+
+  const loadCommunityData = async () => {
+    try {
+      const [aRes, pRes] = await Promise.all([api.getAnnouncements(), api.getPolls()]);
+      setAnnouncements(aRes.data || []);
+      setPolls(pRes.data || []);
+    } catch (err) {
+      console.error('Failed to load community data', err);
+    }
+  };
+
+  const handleCreateAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingAnn(true);
+    try {
+      await api.createAnnouncement({ title: newAnnTitle, body: newAnnBody, severity: newAnnSeverity });
+      toast.success('Announcement posted.');
+      setShowAnnouncementModal(false);
+      setNewAnnTitle('');
+      setNewAnnBody('');
+      setNewAnnSeverity('info');
+      await loadCommunityData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to post announcement.');
+    } finally {
+      setCreatingAnn(false);
+    }
+  };
+
+  const handleCreatePoll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedOptions = newPollOptions.map((o) => o.trim()).filter(Boolean);
+    if (trimmedOptions.length < 2) {
+      toast.error('A poll needs at least 2 options.');
+      return;
+    }
+    setCreatingPoll(true);
+    try {
+      await api.createPoll({ question: newPollQuestion, options: trimmedOptions.map((label) => ({ label })) });
+      toast.success('Poll created.');
+      setShowPollModal(false);
+      setNewPollQuestion('');
+      setNewPollOptions(['', '']);
+      await loadCommunityData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to create poll.');
+    } finally {
+      setCreatingPoll(false);
+    }
+  };
+
   const loadAdminData = async () => {
     setLoading(true);
     try {
@@ -116,15 +227,36 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     loadAdminData();
+    loadCommunityData();
+    loadDuesData();
   }, []);
 
   const handleVerifyResident = async (profileId: string, outcome: 'verified' | 'rejected') => {
     try {
       await api.verifyResident(profileId, outcome);
-      alert(`Resident verification updated to: ${outcome}`);
+      toast.success(`Resident verification updated to: ${outcome}`);
       await loadAdminData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Verification update failed');
+      toast.error(err.response?.data?.message || 'Verification update failed');
+    }
+  };
+
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [bulkVerifying, setBulkVerifying] = useState(false);
+  const toggleSelectUser = (id: string) => {
+    setSelectedUserIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
+  };
+  const handleBulkVerify = async () => {
+    setBulkVerifying(true);
+    try {
+      await Promise.all(selectedUserIds.map((id) => api.verifyResident(id, 'verified')));
+      toast.success(`${selectedUserIds.length} resident(s) verified.`);
+      setSelectedUserIds([]);
+      await loadAdminData();
+    } catch (err: any) {
+      toast.error('Some verifications may have failed — refresh to check.');
+    } finally {
+      setBulkVerifying(false);
     }
   };
 
@@ -132,9 +264,10 @@ export const AdminDashboard: React.FC = () => {
     if (!confirm(`Are you sure you want to change user role to ${newRole}?`)) return;
     try {
       await api.updateUserRole(profileId, newRole);
+      toast.success('Role updated.');
       await loadAdminData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Role change failed');
+      toast.error(err.response?.data?.message || 'Role change failed');
     }
   };
 
@@ -148,10 +281,10 @@ export const AdminDashboard: React.FC = () => {
         valid_from: validFromDate,
       });
       setShowAssocModal(false);
-      alert('Property association recorded successfully!');
+      toast.success('Property association recorded.');
       await loadAdminData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Association failed');
+      toast.error(err.response?.data?.message || 'Association failed');
     }
   };
 
@@ -168,10 +301,10 @@ export const AdminDashboard: React.FC = () => {
       setShowCreatePropModal(false);
       setNewPropNumber('');
       setNewPropNote('');
-      alert('Property created successfully!');
+      toast.success('Property created.');
       await loadAdminData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to create property');
+      toast.error(err.response?.data?.message || 'Failed to create property');
     } finally {
       setCreatingProp(false);
     }
@@ -182,7 +315,7 @@ export const AdminDashboard: React.FC = () => {
       {/* Top Header */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Society Administration</h1>
+          <h1 className="text-xl font-display font-semibold text-slate-900 tracking-tight">Society Administration</h1>
           <p className="text-xs text-slate-500 mt-1">
             Manage society properties, monitor resident ownership/tenancy directory, and audit all mutations.
           </p>
@@ -191,10 +324,11 @@ export const AdminDashboard: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowCreatePropModal(true)}
-            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-colors"
+            className="group px-3 py-2 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-colors"
           >
             <Plus className="h-4 w-4" />
             <span>Create Property</span>
+            <ArrowUpRight className="btn-arrow h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => setShowAssocModal(true)}
@@ -214,12 +348,12 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 space-x-4">
+      <div className="flex border-b border-slate-200 space-x-4 overflow-x-auto">
         <button
           onClick={() => setActiveTab('analytics')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
             activeTab === 'analytics'
-              ? 'border-emerald-600 text-emerald-700'
+              ? 'border-terracotta-600 text-terracotta-700'
               : 'border-transparent text-slate-400 hover:text-slate-700'
           }`}
         >
@@ -229,9 +363,9 @@ export const AdminDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('fund')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
             activeTab === 'fund'
-              ? 'border-emerald-600 text-emerald-700'
+              ? 'border-terracotta-600 text-terracotta-700'
               : 'border-transparent text-slate-400 hover:text-slate-700'
           }`}
         >
@@ -241,9 +375,9 @@ export const AdminDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('properties')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
             activeTab === 'properties'
-              ? 'border-emerald-600 text-emerald-700'
+              ? 'border-terracotta-600 text-terracotta-700'
               : 'border-transparent text-slate-400 hover:text-slate-700'
           }`}
         >
@@ -253,9 +387,9 @@ export const AdminDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('users')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
             activeTab === 'users'
-              ? 'border-emerald-600 text-emerald-700'
+              ? 'border-terracotta-600 text-terracotta-700'
               : 'border-transparent text-slate-400 hover:text-slate-700'
           }`}
         >
@@ -265,14 +399,26 @@ export const AdminDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('audit')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
             activeTab === 'audit'
-              ? 'border-emerald-600 text-emerald-700'
+              ? 'border-terracotta-600 text-terracotta-700'
               : 'border-transparent text-slate-400 hover:text-slate-700'
           }`}
         >
           <Shield className="h-4 w-4" />
           <span>Append-Only Audit Trail</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('community')}
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+            activeTab === 'community'
+              ? 'border-terracotta-600 text-terracotta-700'
+              : 'border-transparent text-slate-400 hover:text-slate-700'
+          }`}
+        >
+          <Megaphone className="h-4 w-4" />
+          <span>Community</span>
         </button>
       </div>
 
@@ -292,7 +438,7 @@ export const AdminDashboard: React.FC = () => {
                 onClick={() => setRangeMode(opt.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   rangeMode === opt.key
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-terracotta-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -322,6 +468,23 @@ export const AdminDashboard: React.FC = () => {
 
       {activeTab === 'analytics' && analytics && (
         <div className="space-y-6">
+          <div className="flex justify-end">
+            <button
+              onClick={() => exportToCsv('society-analytics', [
+                { metric: 'Registered Users', value: analytics.total_residents + analytics.total_officers + analytics.total_staff + analytics.total_admins },
+                { metric: 'Total Complaints', value: analytics.total_complaints },
+                { metric: 'Resolved', value: analytics.resolved_complaints },
+                { metric: 'Pending', value: analytics.pending_complaints },
+                { metric: 'Solving Accuracy %', value: analytics.solving_accuracy_percent },
+                ...analytics.complaints_by_property.map((p: any) => ({ metric: `Complaints - ${p.block_name} ${p.property_number}`, value: p.total_complaints })),
+                ...analytics.complaints_by_category.map((c: any) => ({ metric: `Complaints - ${c.category_name}`, value: c.total_complaints })),
+              ])}
+              className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-700 px-2 py-1 rounded-md text-xs font-semibold"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export as CSV
+            </button>
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Registered Users</span>
@@ -360,7 +523,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100">
-              <h2 className="font-bold text-slate-800 text-sm">Complaints by Flat / Property</h2>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Complaints by Flat / Property</h2>
               <p className="text-[11px] text-slate-500">Jis flat se sabse zyada complaints aa rahi hain, wo sabse upar.</p>
             </div>
             <div className="p-6 space-y-3">
@@ -392,7 +555,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100">
-              <h2 className="font-bold text-slate-800 text-sm">Complaints by Problem Category</h2>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Complaints by Problem Category</h2>
               <p className="text-[11px] text-slate-500">Kis qisam ka masla (Water/Electricity/Gas waghera) sabse zyada aa raha hai.</p>
             </div>
             <div className="p-6 space-y-3">
@@ -465,7 +628,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100">
-              <h2 className="font-bold text-slate-800 text-sm">Expense / Bill History</h2>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Expense / Bill History</h2>
               <p className="text-[11px] text-slate-500">
                 Har complaint resolve hone par automatically bill ban kar fund se katta hai (resident confirm karne par).
               </p>
@@ -501,6 +664,86 @@ export const AdminDashboard: React.FC = () => {
               </table>
             </div>
           </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="font-display font-semibold text-slate-800 text-sm">Monthly Dues</h2>
+                <p className="text-[11px] text-slate-500">
+                  Generate this month's maintenance bill for every active property, and track who has paid.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <span className="text-xs text-slate-500">Rs</span>
+                  <input
+                    type="number"
+                    value={duesAmount}
+                    onChange={(e) => setDuesAmount(e.target.value)}
+                    className="w-20 px-2 py-1.5 border border-slate-300 rounded-md text-xs"
+                  />
+                  <span className="text-xs text-slate-500">/ unit</span>
+                </div>
+                <button
+                  onClick={handleGenerateDues}
+                  disabled={generatingDues}
+                  className="px-3 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50"
+                >
+                  {generatingDues ? 'Generating...' : "Generate This Month's Bills"}
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-100 text-left text-xs">
+                <thead className="bg-slate-50 font-semibold text-slate-600">
+                  <tr>
+                    <th className="p-3">Property</th>
+                    <th className="p-3">Billing Month</th>
+                    <th className="p-3 text-right">Amount</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {dues.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-6 text-center text-slate-400">
+                        No dues generated yet. Click "Generate This Month's Bills" above.
+                      </td>
+                    </tr>
+                  ) : (
+                    dues.map((d) => (
+                      <tr key={d.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-semibold text-slate-900">{d.property_number}</td>
+                        <td className="p-3 text-slate-500 font-mono">
+                          {new Date(d.billing_month).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+                        </td>
+                        <td className="p-3 text-right font-bold text-slate-800">Rs {Number(d.amount).toLocaleString('en-PK')}</td>
+                        <td className="p-3"><StatusBadge status={d.status} /></td>
+                        <td className="p-3 text-right">
+                          {d.status === 'unpaid' ? (
+                            <button
+                              onClick={() => handleMarkDuePaid(d.id, 'paid')}
+                              className="px-2 py-1 bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 rounded text-[11px] font-semibold"
+                            >
+                              Mark Paid
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleMarkDuePaid(d.id, 'unpaid')}
+                              className="px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded text-[11px] font-semibold"
+                            >
+                              Mark Unpaid
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
@@ -509,7 +752,7 @@ export const AdminDashboard: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <h2 className="font-bold text-slate-800 text-sm">Society Property Occupancy Directory</h2>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Society Property Occupancy Directory</h2>
               <p className="text-[11px] text-slate-500">
                 Complete overview of who owns each unit, who is currently residing on rent/lease, and active fault counts.
               </p>
@@ -582,7 +825,7 @@ export const AdminDashboard: React.FC = () => {
                           setAssocPropertyId(p.id);
                           setShowAssocModal(true);
                         }}
-                        className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[11px] font-semibold transition-colors"
+                        className="px-2.5 py-1 bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 rounded text-[11px] font-semibold transition-colors"
                       >
                         + Link Resident
                       </button>
@@ -598,19 +841,29 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 2: Users & Verification */}
       {activeTab === 'users' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <h2 className="font-bold text-slate-800 text-sm">Registered Profiles & Roles</h2>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Registered Profiles & Roles</h2>
               <p className="text-[11px] text-slate-500">
                 Verify resident accounts to authorize complaint submissions, or update organizational roles.
               </p>
             </div>
+            {selectedUserIds.length > 0 && (
+              <button
+                onClick={handleBulkVerify}
+                disabled={bulkVerifying}
+                className="px-3 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50"
+              >
+                {bulkVerifying ? 'Verifying...' : `Verify Selected (${selectedUserIds.length})`}
+              </button>
+            )}
           </div>
 
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-100 text-left text-xs">
               <thead className="bg-slate-50 font-semibold text-slate-600">
                 <tr>
+                  <th className="p-3 w-10 text-center">Select</th>
                   <th className="p-3">Full Name</th>
                   <th className="p-3">Email</th>
                   <th className="p-3">Phone</th>
@@ -622,6 +875,16 @@ export const AdminDashboard: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {users.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50">
+                    <td className="p-3 text-center">
+                      {u.role === 'resident' && (
+                        <input
+                          type="checkbox"
+                          checked={selectedUserIds.includes(u.id)}
+                          onChange={() => toggleSelectUser(u.id)}
+                          className="rounded border-slate-300 text-terracotta-600"
+                        />
+                      )}
+                    </td>
                     <td className="p-3 font-semibold text-slate-900">{u.full_name}</td>
                     <td className="p-3 text-slate-600">{u.email}</td>
                     <td className="p-3 text-slate-500">{u.phone || '—'}</td>
@@ -641,7 +904,7 @@ export const AdminDashboard: React.FC = () => {
                           <>
                             <button
                               onClick={() => handleVerifyResident(u.id, 'verified')}
-                              className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[11px] font-semibold"
+                              className="px-2 py-1 bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 rounded text-[11px] font-semibold"
                               title="Verify Resident Property Occupancy"
                             >
                               Verify
@@ -680,8 +943,8 @@ export const AdminDashboard: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-slate-700" />
-              <h2 className="font-bold text-slate-800 text-sm">Append-Only System Audit Trail</h2>
+              <span className="icon-tile bg-slate-100"><Shield className="h-4 w-4 text-slate-700" /></span>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Append-Only System Audit Trail</h2>
             </div>
             <span className="text-xs text-slate-400 font-mono">Immutable Log</span>
           </div>
@@ -715,9 +978,95 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* TAB 4: Community - Announcements & Polls */}
+      {activeTab === 'community' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="icon-tile bg-indigo-50"><Megaphone className="h-4 w-4 text-indigo-600" /></span>
+                <h2 className="font-display font-semibold text-slate-800 text-sm">Society Announcements</h2>
+              </div>
+              <button
+                onClick={() => setShowAnnouncementModal(true)}
+                className="px-2.5 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" /> New
+              </button>
+            </div>
+            <div className="p-4 space-y-2.5 max-h-96 overflow-y-auto">
+              {announcements.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">No announcements posted yet.</p>
+              ) : (
+                announcements.map((a) => (
+                  <div key={a.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-xs text-slate-900">{a.title}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        a.severity === 'event' ? 'bg-emerald-100 text-emerald-800'
+                          : a.severity === 'warning' ? 'bg-amber-100 text-amber-800'
+                          : 'bg-indigo-100 text-indigo-800'
+                      }`}>
+                        {a.severity}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1">{a.body}</p>
+                    <p className="text-[10px] text-slate-400 mt-1.5">
+                      Posted by {a.posted_by_name} &bull; {new Date(a.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="icon-tile bg-purple-50"><Vote className="h-4 w-4 text-purple-600" /></span>
+                <h2 className="font-display font-semibold text-slate-800 text-sm">Society Polls</h2>
+              </div>
+              <button
+                onClick={() => setShowPollModal(true)}
+                className="px-2.5 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" /> New
+              </button>
+            </div>
+            <div className="p-4 space-y-4 max-h-96 overflow-y-auto">
+              {polls.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">No polls created yet.</p>
+              ) : (
+                polls.map((p) => (
+                  <div key={p.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                    <p className="text-xs font-semibold text-slate-900">{p.question}</p>
+                    <div className="mt-2 space-y-1.5">
+                      {p.options.map((o: any) => {
+                        const pct = p.total_votes > 0 ? Math.round((o.vote_count / p.total_votes) * 100) : 0;
+                        return (
+                          <div key={o.id}>
+                            <div className="flex items-center justify-between text-[11px] mb-0.5">
+                              <span className="text-slate-600">{o.label}</span>
+                              <span className="text-slate-400">{o.vote_count} ({pct}%)</span>
+                            </div>
+                            <div className="bg-slate-200 rounded-full h-2 overflow-hidden">
+                              <div className="bg-purple-500 h-2 rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1.5">{p.total_votes} vote(s) total</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal: Create Property */}
-      {showCreatePropModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={showCreatePropModal}>
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Create New Society Property</h3>
             <p className="text-xs text-slate-500 mt-1">
@@ -788,19 +1137,17 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="submit"
                   disabled={creatingProp}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold"
+                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold"
                 >
                   {creatingProp ? 'Creating...' : 'Create Property'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Modal: Link Resident to Property */}
-      {showAssocModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={showAssocModal}>
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Authorize Resident Property Occupancy</h3>
             <p className="text-xs text-slate-500 mt-1">
@@ -874,15 +1221,156 @@ export const AdminDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold"
+                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold"
                 >
                   Grant Property Access
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </Modal>
+
+      {/* Modal: Create Announcement */}
+      <Modal show={showAnnouncementModal}>
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <h3 className="text-base font-bold text-slate-900">Post Society Announcement</h3>
+            <p className="text-xs text-slate-500 mt-1">Visible to every resident on their dashboard.</p>
+
+            <form onSubmit={handleCreateAnnouncement} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase">Title</label>
+                <input
+                  type="text"
+                  required
+                  value={newAnnTitle}
+                  onChange={(e) => setNewAnnTitle(e.target.value)}
+                  placeholder="e.g. Water Supply Maintenance"
+                  className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase">Severity</label>
+                <select
+                  value={newAnnSeverity}
+                  onChange={(e) => setNewAnnSeverity(e.target.value as 'info' | 'warning' | 'event')}
+                  className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                >
+                  <option value="info">Info</option>
+                  <option value="warning">Warning</option>
+                  <option value="event">Event</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase">Message</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={newAnnBody}
+                  onChange={(e) => setNewAnnBody(e.target.value)}
+                  placeholder="Details residents need to know..."
+                  className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAnnouncementModal(false)}
+                  className="px-3 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingAnn}
+                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold disabled:opacity-50"
+                >
+                  {creatingAnn ? 'Posting...' : 'Post Announcement'}
+                </button>
+              </div>
+            </form>
+          </div>
+      </Modal>
+
+      {/* Modal: Create Poll */}
+      <Modal show={showPollModal}>
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <h3 className="text-base font-bold text-slate-900">Create Society Poll</h3>
+            <p className="text-xs text-slate-500 mt-1">Each resident may vote once per poll.</p>
+
+            <form onSubmit={handleCreatePoll} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase">Question</label>
+                <input
+                  type="text"
+                  required
+                  value={newPollQuestion}
+                  onChange={(e) => setNewPollQuestion(e.target.value)}
+                  placeholder="e.g. Should we install solar street lights?"
+                  className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase">Options (min. 2)</label>
+                <div className="mt-1 space-y-2">
+                  {newPollOptions.map((opt, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={opt}
+                        onChange={(e) => {
+                          const copy = [...newPollOptions];
+                          copy[idx] = e.target.value;
+                          setNewPollOptions(copy);
+                        }}
+                        placeholder={`Option ${idx + 1}`}
+                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-md text-sm"
+                      />
+                      {newPollOptions.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => setNewPollOptions(newPollOptions.filter((_, i) => i !== idx))}
+                          className="p-1.5 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {newPollOptions.length < 10 && (
+                  <button
+                    type="button"
+                    onClick={() => setNewPollOptions([...newPollOptions, ''])}
+                    className="mt-2 text-[11px] font-semibold text-terracotta-600 hover:text-terracotta-700"
+                  >
+                    + Add another option
+                  </button>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setShowPollModal(false); setNewPollOptions(['', '']); }}
+                  className="px-3 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingPoll}
+                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold disabled:opacity-50"
+                >
+                  {creatingPoll ? 'Creating...' : 'Create Poll'}
+                </button>
+              </div>
+            </form>
+          </div>
+      </Modal>
     </div>
   );
 };

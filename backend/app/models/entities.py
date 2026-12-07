@@ -424,11 +424,13 @@ class ResolutionConfirmation(Base):
     cycle_number = Column(Integer, nullable=False, default=1)
     outcome = Column(String(20), nullable=False)
     feedback = Column(Text, nullable=True)
+    rating = Column(Integer, nullable=True)
     responded_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     __table_args__ = (
         CheckConstraint("cycle_number > 0", name="chk_resolution_cycle_number"),
         CheckConstraint("outcome IN ('confirmed', 'rejected')", name="chk_resolution_outcome"),
+        CheckConstraint("rating IS NULL OR (rating BETWEEN 1 AND 5)", name="chk_resolution_rating_range"),
         UniqueConstraint("complaint_id", "cycle_number", name="uq_resolution_confirmations_complaint_cycle"),
     )
 
@@ -524,3 +526,136 @@ class FundTransaction(Base):
     fund = relationship("SocietyFund", back_populates="transactions")
     complaint = relationship("Complaint")
     category = relationship("Category")
+
+
+class Announcement(Base):
+    """A society-wide notice posted by an administrator, visible to all residents."""
+
+    __tablename__ = "announcements"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    title = Column(String(200), nullable=False)
+    body = Column(Text, nullable=False)
+    severity = Column(String(20), nullable=False, default="info")
+    posted_by = Column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("severity IN ('info', 'warning', 'event')", name="chk_announcements_severity"),
+    )
+
+    poster = relationship("Profile", foreign_keys=[posted_by])
+
+
+class Poll(Base):
+    """A society-wide poll created by an administrator."""
+
+    __tablename__ = "polls"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    question = Column(String(300), nullable=False)
+    created_by = Column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    creator = relationship("Profile", foreign_keys=[created_by])
+    options = relationship("PollOption", back_populates="poll", cascade="all, delete-orphan")
+    votes = relationship("PollVote", back_populates="poll", cascade="all, delete-orphan")
+
+
+class PollOption(Base):
+    __tablename__ = "poll_options"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    poll_id = Column(UUID(as_uuid=True), ForeignKey("polls.id", ondelete="RESTRICT"), nullable=False)
+    label = Column(String(150), nullable=False)
+
+    poll = relationship("Poll", back_populates="options")
+    votes = relationship("PollVote", back_populates="option")
+
+
+class PollVote(Base):
+    """One resident's vote on one poll. The unique constraint is the real one-vote guarantee."""
+
+    __tablename__ = "poll_votes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    poll_id = Column(UUID(as_uuid=True), ForeignKey("polls.id", ondelete="RESTRICT"), nullable=False)
+    option_id = Column(UUID(as_uuid=True), ForeignKey("poll_options.id", ondelete="RESTRICT"), nullable=False)
+    resident_id = Column(UUID(as_uuid=True), ForeignKey("residents.id", ondelete="RESTRICT"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        UniqueConstraint("poll_id", "resident_id", name="uq_poll_votes_one_per_resident"),
+    )
+
+    poll = relationship("Poll", back_populates="votes")
+    option = relationship("PollOption", back_populates="votes")
+    resident = relationship("Resident")
+
+
+class MonthlyDue(Base):
+    """A per-property maintenance bill for a given month. Standalone from the complaint-driven fund."""
+
+    __tablename__ = "monthly_dues"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    property_id = Column(UUID(as_uuid=True), ForeignKey("properties.id", ondelete="RESTRICT"), nullable=False)
+    billing_month = Column(Date, nullable=False)
+    amount = Column(Numeric(12, 2), nullable=False)
+    status = Column(String(20), nullable=False, default="unpaid")
+    paid_at = Column(DateTime(timezone=True), nullable=True)
+    recorded_by = Column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="RESTRICT"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("status IN ('unpaid', 'paid')", name="chk_monthly_dues_status"),
+        UniqueConstraint("property_id", "billing_month", name="uq_monthly_dues_property_month"),
+    )
+
+    property = relationship("Property")
+    recorder = relationship("Profile", foreign_keys=[recorded_by])
+
+
+class Facility(Base):
+    """A shared society amenity that can be booked (community hall, BBQ area, etc.)."""
+
+    __tablename__ = "facilities"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name = Column(String(150), nullable=False, unique=True)
+    description = Column(Text, nullable=True)
+    capacity = Column(Integer, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+
+    bookings = relationship("FacilityBooking", back_populates="facility")
+
+
+class FacilityBooking(Base):
+    """A resident's request to reserve a facility for a time window."""
+
+    __tablename__ = "facility_bookings"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    facility_id = Column(UUID(as_uuid=True), ForeignKey("facilities.id", ondelete="RESTRICT"), nullable=False)
+    resident_id = Column(UUID(as_uuid=True), ForeignKey("residents.id", ondelete="RESTRICT"), nullable=False)
+    start_time = Column(DateTime(timezone=True), nullable=False)
+    end_time = Column(DateTime(timezone=True), nullable=False)
+    status = Column(String(20), nullable=False, default="requested")
+    purpose = Column(Text, nullable=True)
+    approved_by = Column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('requested', 'approved', 'rejected', 'cancelled')",
+            name="chk_facility_bookings_status",
+        ),
+        CheckConstraint("end_time > start_time", name="chk_facility_bookings_time_order"),
+    )
+
+    facility = relationship("Facility", back_populates="bookings")
+    resident = relationship("Resident")
+    approver = relationship("Profile", foreign_keys=[approved_by])

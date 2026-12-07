@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth';
-import { ShieldCheck, UserCheck, Wrench, AlertTriangle, LogIn } from 'lucide-react';
+import { ShieldCheck, UserCheck, Wrench, AlertTriangle, LogIn, ArrowUpRight } from 'lucide-react';
+import { AuthBackground } from './AuthBackground';
+import { PortalLoadingScreen } from './PortalLoadingScreen';
 
 export const LoginPage: React.FC = () => {
   const { login, setDemoSession } = useAuth();
@@ -10,6 +12,15 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+
+  // A short, deliberate beat between "authenticated" and "dashboard mounted" —
+  // long enough to read as an intentional handoff, short enough to never feel
+  // like a stall.
+  const enterPortal = () => {
+    setPortalLoading(true);
+    window.setTimeout(() => navigate('/'), 650);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,7 +28,7 @@ export const LoginPage: React.FC = () => {
     setIsSubmitting(true);
     try {
       await login(email, password);
-      navigate('/');
+      enterPortal();
     } catch (err: any) {
       setErrorMsg(err.message || 'Login failed. Please verify credentials.');
     } finally {
@@ -74,7 +85,7 @@ export const LoginPage: React.FC = () => {
     };
 
     await setDemoSession(role, demoToken, demoProfiles[role]);
-    navigate('/');
+    enterPortal();
   };
 
   const handleQuickResident = async (opt: typeof residentOptions[0]) => {
@@ -87,7 +98,7 @@ export const LoginPage: React.FC = () => {
       email: opt.email,
       is_active: true,
     });
-    navigate('/');
+    enterPortal();
   };
 
   const handleQuickFieldStaff = async (opt: typeof fieldStaffOptions[0]) => {
@@ -100,32 +111,30 @@ export const LoginPage: React.FC = () => {
       email: opt.email,
       is_active: true,
     });
-    navigate('/');
+    enterPortal();
   };
 
 
-  return (
-    <div
-      className="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/assets/login-bg.png')" }}
-    >
-      {/* Dark overlay for contrast */}
-      <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-[2px]" />
+  if (portalLoading) {
+    return <PortalLoadingScreen />;
+  }
 
-      <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="h-14 w-14 rounded-2xl bg-emerald-500/90 border border-emerald-400/40 flex items-center justify-center font-bold text-white text-2xl mx-auto shadow-lg shadow-emerald-950/40">
-          GS
+  return (
+    <AuthBackground>
+      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+        <div className="h-14 w-14 rounded-2xl bg-terracotta-500/90 border border-terracotta-400/40 flex items-center justify-center font-bold text-white text-2xl mx-auto shadow-lg shadow-terracotta-950/40">
+          DS
         </div>
-        <h2 className="mt-4 text-center text-2xl font-extrabold tracking-tight text-white drop-shadow-sm">
-          Housing Society CMS
+        <h2 className="mt-4 text-center text-2xl font-display font-semibold tracking-tight text-white drop-shadow-sm">
+          Diamond Society Web Portal
         </h2>
-        <p className="mt-1 text-center text-xs font-medium text-emerald-300 drop-shadow-sm">
-          Gulistan-e-Jauhar, Karachi • DBMS Project
+        <p className="mt-1 text-center text-xs font-medium text-terracotta-300 drop-shadow-sm">
+          Diamond Society, Karachi • DBMS Project
         </p>
       </div>
 
-      <div className="relative z-10 mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="backdrop-blur-md bg-slate-900/85 py-8 px-6 shadow-2xl rounded-2xl sm:px-10 border border-slate-700/80 text-slate-100">
+      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="backdrop-blur-2xl bg-slate-900/60 py-8 px-6 shadow-2xl rounded-3xl sm:px-10 border border-white/10 text-slate-100">
           {errorMsg && (
             <div className="mb-4 p-3 bg-red-950/70 border border-red-500/50 rounded-xl text-xs text-red-200 flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
@@ -143,7 +152,7 @@ export const LoginPage: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 block w-full px-3.5 py-2.5 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all"
+                className="mt-1 block w-full px-3.5 py-2.5 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-terracotta-500 focus:border-terracotta-500 transition-all"
                 placeholder="resident@example.com"
               />
             </div>
@@ -157,7 +166,7 @@ export const LoginPage: React.FC = () => {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 block w-full px-3.5 py-2.5 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all"
+                className="mt-1 block w-full px-3.5 py-2.5 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-terracotta-500 focus:border-terracotta-500 transition-all"
                 placeholder="••••••••"
               />
             </div>
@@ -165,16 +174,20 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition-all disabled:opacity-50"
+              className="group w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white btn-sheen bg-terracotta-600 hover:bg-terracotta-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-terracotta-500 transition-all disabled:opacity-50"
             >
-              <LogIn className="h-4 w-4 mr-2" />
+              {isSubmitting ? (
+                <LogIn className="h-4 w-4" />
+              ) : (
+                <ArrowUpRight className="btn-arrow h-4 w-4" />
+              )}
               {isSubmitting ? 'Authenticating...' : 'Sign In'}
             </button>
           </form>
 
           <div className="mt-5 text-center">
             <span className="text-xs text-slate-400">Don't have an account? </span>
-            <Link to="/register" className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
+            <Link to="/register" className="text-xs font-semibold text-terracotta-400 hover:text-terracotta-300 underline underline-offset-2">
               Create an account
             </Link>
           </div>
@@ -188,9 +201,9 @@ export const LoginPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowResidentPicker((v) => !v)}
-                className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-emerald-950/40 hover:border-emerald-500/60 text-xs font-medium text-slate-200 hover:text-emerald-300 transition-all"
+                className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-terracotta-950/40 hover:border-terracotta-500/60 text-xs font-medium text-slate-200 hover:text-terracotta-300 transition-all"
               >
-                <UserCheck className="h-4 w-4 text-emerald-400" />
+                <UserCheck className="h-4 w-4 text-terracotta-400" />
                 <span>Resident</span>
               </button>
 
@@ -230,7 +243,7 @@ export const LoginPage: React.FC = () => {
                     key={opt.key}
                     type="button"
                     onClick={() => handleQuickResident(opt)}
-                    className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-emerald-950/40 hover:text-emerald-300 transition-all"
+                    className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-terracotta-950/40 hover:text-terracotta-300 transition-all"
                   >
                     {opt.full_name}
                   </button>
@@ -256,7 +269,7 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </AuthBackground>
   );
 };
 

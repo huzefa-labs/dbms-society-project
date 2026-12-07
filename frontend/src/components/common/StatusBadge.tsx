@@ -33,6 +33,14 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, isUrgent }) =>
         return 'bg-red-50 text-red-700 border-red-300 font-semibold';
       case 'cancelled':
         return 'bg-slate-100 text-slate-500 border-slate-200';
+      case 'requested':
+      case 'unpaid':
+        return 'bg-amber-50 text-amber-700 border-amber-200';
+      case 'approved':
+      case 'paid':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      case 'rejected':
+        return 'bg-red-50 text-red-700 border-red-300 font-semibold';
       default:
         return 'bg-slate-50 text-slate-600 border-slate-200';
     }
@@ -48,7 +56,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, isUrgent }) =>
         {formatText(status)}
       </span>
       {isUrgent && (
-        <span className="px-2 py-0.5 text-xs rounded-full bg-rose-600 text-white font-bold tracking-wide animate-bounce shadow-sm">
+        <span className="px-2 py-0.5 text-xs rounded-full bg-rose-600 text-white font-bold tracking-wide animate-pulse shadow-sm">
           URGENT
         </span>
       )}

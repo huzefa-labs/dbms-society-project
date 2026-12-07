@@ -145,6 +145,60 @@ async def list_attachments(
     ]
 
 
+@router.get("/bulk")
+async def list_attachments_bulk(
+    entity_type: str = Query(...),
+    entity_ids: str = Query(..., description="Comma-separated entity ids"),
+    profile: Profile = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Same access rules as list_attachments, but for many entities in one round trip —
+    the complaints list screen was firing one request (plus CORS preflight) per complaint,
+    which dominated load time once a resident had more than a few complaints."""
+    try:
+        ids = [uuid.UUID(part) for part in entity_ids.split(",") if part]
+    except ValueError:
+        raise BadRequestError("entity_ids must be a comma-separated list of UUIDs.")
+
+    if not ids:
+        return {}
+
+    if profile.role == "resident":
+        if entity_type != "complaint":
+            raise ForbiddenError("Residents may only view attachments on their own complaints.")
+        resident_res = await db.execute(select(Resident).where(Resident.profile_id == profile.id))
+        resident = resident_res.scalars().first()
+        if not resident:
+            raise ForbiddenError("Resident profile not found.")
+        owned_res = await db.execute(
+            select(Complaint.id).where(Complaint.id.in_(ids), Complaint.resident_id == resident.id)
+        )
+        owned_ids = {row[0] for row in owned_res.all()}
+        ids = [i for i in ids if i in owned_ids]
+
+    grouped: dict[str, list] = {str(i): [] for i in ids}
+    if ids:
+        res = await db.execute(
+            select(Attachment)
+            .where(Attachment.entity_type == entity_type, Attachment.entity_id.in_(ids))
+            .order_by(Attachment.created_at.asc())
+        )
+        for a in res.scalars().all():
+            grouped.setdefault(str(a.entity_id), []).append(
+                AttachmentResponse(
+                    id=a.id,
+                    entity_type=a.entity_type,
+                    entity_id=a.entity_id,
+                    file_name=a.file_name,
+                    storage_path=a.storage_path,
+                    mime_type=a.mime_type,
+                    file_size_bytes=a.file_size_bytes,
+                    download_url=build_download_url(a.storage_path),
+                )
+            )
+    return grouped
+
+
 @router.get("/{attachment_id}/url")
 async def get_attachment_download_url(
     attachment_id: uuid.UUID,

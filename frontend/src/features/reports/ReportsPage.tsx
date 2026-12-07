@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import {
   RefreshCw,
+  Star,
   TrendingUp,
   Truck,
   Wrench,
@@ -43,7 +44,7 @@ export const ReportsPage: React.FC = () => {
       {/* Top Header */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Executive Society Analytics & KPIs</h1>
+          <h1 className="text-xl font-display font-semibold text-slate-900 tracking-tight">Executive Society Analytics & KPIs</h1>
           <p className="text-xs text-slate-500 mt-1">
             Real-time operational metrics, recurring fault trends, staff utilization, and utility performance.
           </p>
@@ -105,8 +106,8 @@ export const ReportsPage: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-purple-600" />
-              <h2 className="font-bold text-slate-800 text-sm">Recurring Fault Patterns (90 Days)</h2>
+              <span className="icon-tile bg-purple-50"><TrendingUp className="h-4 w-4 text-purple-600" /></span>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Recurring Fault Patterns (90 Days)</h2>
             </div>
             <span className="text-xs text-slate-400">Advisory Indicator</span>
           </div>
@@ -140,8 +141,8 @@ export const ReportsPage: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wrench className="h-4 w-4 text-emerald-600" />
-              <h2 className="font-bold text-slate-800 text-sm">Staff Workload Distribution</h2>
+              <span className="icon-tile bg-terracotta-50"><Wrench className="h-4 w-4 text-terracotta-600" /></span>
+              <h2 className="font-display font-semibold text-slate-800 text-sm">Staff Workload Distribution</h2>
             </div>
           </div>
 
@@ -157,8 +158,19 @@ export const ReportsPage: React.FC = () => {
                       <span className="text-[11px] text-slate-400">
                         Assigned: {sw.assigned_count} • In Progress: {sw.in_progress_count} • Blocked: {sw.blocked_count}
                       </span>
+                      {sw.completed_count > 0 && (
+                        <span className="text-[11px] text-slate-400 block">
+                          Completed: {sw.completed_count} • Avg resolution: {sw.avg_resolution_hours != null ? `${sw.avg_resolution_hours} hrs` : '—'}
+                        </span>
+                      )}
+                      {sw.rating_count > 0 && (
+                        <span className="text-[11px] text-amber-600 font-semibold flex items-center gap-1 mt-0.5">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          {sw.avg_rating} / 5 ({sw.rating_count} rating{sw.rating_count > 1 ? 's' : ''})
+                        </span>
+                      )}
                     </div>
-                    <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full font-mono">
+                    <span className="px-2.5 py-1 bg-terracotta-100 text-terracotta-800 text-xs font-bold rounded-full font-mono">
                       {sw.total_active} Active
                     </span>
                   </div>
@@ -173,8 +185,8 @@ export const ReportsPage: React.FC = () => {
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Truck className="h-4 w-4 text-indigo-600" />
-            <h2 className="font-bold text-slate-800 text-sm">External Utility Response Times</h2>
+            <span className="icon-tile bg-indigo-50"><Truck className="h-4 w-4 text-indigo-600" /></span>
+            <h2 className="font-display font-semibold text-slate-800 text-sm">External Utility Response Times</h2>
           </div>
           <span className="text-xs text-slate-400">K-Electric • SSGC • Water Board</span>
         </div>

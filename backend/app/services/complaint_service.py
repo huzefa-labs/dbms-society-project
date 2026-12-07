@@ -250,12 +250,14 @@ async def submit_resident_confirmation(
     )
     next_cycle = cycle_res.scalar_one() + 1
 
+    # Rating only makes sense alongside a confirmed (successful) resolution.
     confirmation = ResolutionConfirmation(
         complaint_id=complaint.id,
         resident_id=current_resident.id,
         cycle_number=next_cycle,
         outcome=data.outcome,
         feedback=data.feedback,
+        rating=data.rating if data.outcome == "confirmed" else None,
         responded_at=datetime.datetime.now(datetime.timezone.utc),
     )
     db.add(confirmation)

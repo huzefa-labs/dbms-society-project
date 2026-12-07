@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { api } from '../../api/client';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { Modal } from '../../components/common/Modal';
 import {
   Clock,
   MapPin,
@@ -43,7 +45,7 @@ export const StaffDashboard: React.FC = () => {
     e.preventDefault();
     if (!selectedAssignment) return;
     if (targetStatus === 'completed' && !completionNotes.trim()) {
-      alert('Completion notes are required when marking work finished.');
+      toast.error('Completion notes are required when marking work finished.');
       return;
     }
 
@@ -58,9 +60,10 @@ export const StaffDashboard: React.FC = () => {
       setSelectedAssignment(null);
       setNotes('');
       setCompletionNotes('');
+      toast.success('Assignment updated.');
       await loadAssignments();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to update assignment');
+      toast.error(err.response?.data?.message || 'Failed to update assignment');
     } finally {
       setSubmitting(false);
     }
@@ -70,7 +73,7 @@ export const StaffDashboard: React.FC = () => {
     <div className="space-y-6">
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Field Maintenance Assignments</h1>
+          <h1 className="text-xl font-display font-semibold text-slate-900 tracking-tight">Field Maintenance Assignments</h1>
           <p className="text-xs text-slate-500 mt-1">
             Society maintenance tasks allocated to you. Update progress and report completions.
           </p>
@@ -149,7 +152,7 @@ export const StaffDashboard: React.FC = () => {
                         setSelectedAssignment(a);
                         setTargetStatus('in_progress');
                       }}
-                      className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded transition-colors text-center"
+                      className="flex-1 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white font-semibold text-xs rounded transition-colors text-center"
                     >
                       Start Work
                     </button>
@@ -172,7 +175,7 @@ export const StaffDashboard: React.FC = () => {
                           setSelectedAssignment(a);
                           setTargetStatus('completed');
                         }}
-                        className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded text-center shadow-sm"
+                        className="flex-1 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white font-semibold text-xs rounded text-center shadow-sm"
                       >
                         Finish Work
                       </button>
@@ -198,11 +201,11 @@ export const StaffDashboard: React.FC = () => {
       )}
 
       {/* Progress / Status Update Modal */}
-      {selectedAssignment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={!!selectedAssignment}>
+        {selectedAssignment && (
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">
-              Update Assignment Status: <span className="uppercase text-emerald-600">{targetStatus.replace('_', ' ')}</span>
+              Update Assignment Status: <span className="uppercase text-terracotta-600">{targetStatus.replace('_', ' ')}</span>
             </h3>
             <p className="text-xs text-slate-500 mt-1">{selectedAssignment.incident_title}</p>
 
@@ -247,15 +250,15 @@ export const StaffDashboard: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold disabled:opacity-50"
+                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : 'Submit Update'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

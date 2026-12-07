@@ -94,8 +94,8 @@ export const api = {
     urgency_reason?: string;
     intake_channel: string;
   }) => apiClient.post('/complaints/offline', data),
-  confirmComplaintResolution: (id: string, outcome: 'confirmed' | 'rejected', feedback?: string) =>
-    apiClient.post(`/complaints/${id}/confirmations`, { outcome, feedback }),
+  confirmComplaintResolution: (id: string, outcome: 'confirmed' | 'rejected', feedback?: string, rating?: number) =>
+    apiClient.post(`/complaints/${id}/confirmations`, { outcome, feedback, rating }),
 
   // Incidents
   getIncidents: (params?: { page?: number; page_size?: number; status?: string; category_id?: string }) =>
@@ -167,5 +167,33 @@ export const api = {
   },
   getAttachments: (entityType: string, entityId: string) =>
     apiClient.get('/attachments', { params: { entity_type: entityType, entity_id: entityId } }),
+  getAttachmentsBulk: (entityType: string, entityIds: string[]) =>
+    apiClient.get('/attachments/bulk', { params: { entity_type: entityType, entity_ids: entityIds.join(',') } }),
   getAttachmentDownloadUrl: (id: string) => apiClient.get(`/attachments/${id}/url`),
+
+  // Community: Announcements & Polls
+  getAnnouncements: () => apiClient.get('/announcements'),
+  createAnnouncement: (data: { title: string; body: string; severity?: 'info' | 'warning' | 'event' }) =>
+    apiClient.post('/announcements', data),
+  getPolls: () => apiClient.get('/polls'),
+  createPoll: (data: { question: string; options: { label: string }[] }) =>
+    apiClient.post('/polls', data),
+  voteOnPoll: (pollId: string, optionId: string) =>
+    apiClient.post(`/polls/${pollId}/vote`, { option_id: optionId }),
+
+  // Society Dues
+  generateDues: (data: { amount_per_unit: number; billing_month: string }) =>
+    apiClient.post('/admin/dues/generate', data),
+  getAllDues: () => apiClient.get('/admin/dues'),
+  updateDueStatus: (dueId: string, status: 'unpaid' | 'paid') =>
+    apiClient.patch(`/admin/dues/${dueId}`, { status }),
+  getMyDues: () => apiClient.get('/me/dues'),
+
+  // Facility Booking
+  getFacilities: () => apiClient.get('/facilities'),
+  requestBooking: (data: { facility_id: string; start_time: string; end_time: string; purpose?: string }) =>
+    apiClient.post('/facility-bookings', data),
+  getBookings: () => apiClient.get('/facility-bookings'),
+  updateBookingStatus: (bookingId: string, status: 'approved' | 'rejected' | 'cancelled') =>
+    apiClient.patch(`/facility-bookings/${bookingId}/status`, { status }),
 };

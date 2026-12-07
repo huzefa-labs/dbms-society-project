@@ -1,13 +1,23 @@
 import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../../app/auth';
 import { api } from '../../api/client';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { exportToCsv } from '../../lib/exportCsv';
+import { useCountUp } from '../../lib/useCountUp';
+import { Modal } from '../../components/common/Modal';
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle,
   Clock,
+  Download,
+  Megaphone,
   PlusCircle,
   RefreshCw,
+  Star,
+  Vote,
+  Wallet,
   XCircle,
   FileText,
   Paperclip,
@@ -41,7 +51,48 @@ export const ResidentDashboard: React.FC = () => {
   // Confirmation Modal State
   const [confirmModalComplaint, setConfirmModalComplaint] = useState<any | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [rating, setRating] = useState(0);
   const [confirming, setConfirming] = useState(false);
+
+  // Community: Announcements & Polls
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [polls, setPolls] = useState<any[]>([]);
+  const [votingPollId, setVotingPollId] = useState<string | null>(null);
+
+  // Society Dues
+  const [myDues, setMyDues] = useState<any[]>([]);
+
+  const loadCommunityData = async () => {
+    try {
+      const [aRes, pRes] = await Promise.all([api.getAnnouncements(), api.getPolls()]);
+      setAnnouncements(aRes.data || []);
+      setPolls(pRes.data || []);
+    } catch (err) {
+      console.error('Failed to load community data', err);
+    }
+  };
+
+  const loadDuesData = async () => {
+    try {
+      const dRes = await api.getMyDues();
+      setMyDues(dRes.data || []);
+    } catch (err) {
+      console.error('Failed to load dues data', err);
+    }
+  };
+
+  const handleVote = async (pollId: string, optionId: string) => {
+    setVotingPollId(pollId);
+    try {
+      await api.voteOnPoll(pollId, optionId);
+      toast.success('Vote recorded.');
+      await loadCommunityData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to cast vote.');
+    } finally {
+      setVotingPollId(null);
+    }
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -57,13 +108,14 @@ export const ResidentDashboard: React.FC = () => {
       setCategories(catRes.data || []);
       setProperties(pRes.data || []);
 
-      // Fetch attachments for every complaint so evidence stays visible throughout its lifecycle
-      const attachmentEntries = await Promise.all(
-        loadedComplaints.map((c: any) =>
-          api.getAttachments('complaint', c.id).then((r) => [c.id, r.data] as const).catch(() => [c.id, []] as const)
-        )
-      );
-      setAttachmentsByComplaint(Object.fromEntries(attachmentEntries));
+      // Attachments load in one batched call, fired after the complaints themselves are
+      // already on screen — evidence photos are secondary detail, not something worth
+      // delaying the whole list for. One request total instead of one per complaint.
+      if (loadedComplaints.length > 0) {
+        api.getAttachmentsBulk('complaint', loadedComplaints.map((c: any) => c.id))
+          .then((r) => setAttachmentsByComplaint(r.data || {}))
+          .catch((err) => console.error('Failed to load attachments', err));
+      }
 
       const liveProps = meRes?.data?.resident?.properties || resident?.properties || [];
       setAuthorizedProperties(liveProps);
@@ -86,6 +138,8 @@ export const ResidentDashboard: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    loadCommunityData();
+    loadDuesData();
   }, [resident]);
 
   const handleCreateComplaint = async (e: React.FormEvent) => {
@@ -130,9 +184,10 @@ export const ResidentDashboard: React.FC = () => {
     setUploadingFor(complaintId);
     try {
       await api.uploadAttachment('complaint', complaintId, file);
+      toast.success('File attached.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to upload file.');
+      toast.error(err.response?.data?.message || 'Failed to upload file.');
     } finally {
       setUploadingFor(null);
     }
@@ -142,25 +197,57 @@ export const ResidentDashboard: React.FC = () => {
     if (!confirmModalComplaint) return;
     setConfirming(true);
     try {
-      await api.confirmComplaintResolution(confirmModalComplaint.id, outcome, feedback);
+      await api.confirmComplaintResolution(confirmModalComplaint.id, outcome, feedback, outcome === 'confirmed' && rating > 0 ? rating : undefined);
       setConfirmModalComplaint(null);
       setFeedback('');
+      setRating(0);
+      toast.success(outcome === 'confirmed' ? 'Resolution confirmed — complaint closed.' : 'Resolution rejected — complaint reopened.');
       await loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to submit confirmation.');
+      toast.error(err.response?.data?.message || 'Failed to submit confirmation.');
     } finally {
       setConfirming(false);
     }
   };
 
   const pendingConfirmations = complaints.filter((c) => c.status === 'pending_confirmation');
+  const unpaidDues = myDues.filter((d) => d.status === 'unpaid');
+  const totalUnpaidDues = unpaidDues.reduce((sum, d) => sum + Number(d.amount), 0);
+
+  const now = new Date();
+  const openCount = complaints.filter((c) => !['closed', 'cancelled'].includes(c.status)).length;
+  const closedCount = complaints.filter((c) => c.status === 'closed').length;
+  const thisMonthCount = complaints.filter((c) => {
+    const d = new Date(c.submitted_at);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+
+  const openCountDisplay = useCountUp(openCount);
+  const pendingCountDisplay = useCountUp(pendingConfirmations.length);
+  const closedCountDisplay = useCountUp(closedCount);
+  const thisMonthCountDisplay = useCountUp(thisMonthCount);
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      'my-complaints',
+      complaints.map((c) => ({
+        complaint_number: c.complaint_number,
+        category: c.category_name,
+        property: c.property_number,
+        status: c.status,
+        is_urgent: c.is_urgent,
+        description: c.description,
+        submitted_at: c.submitted_at,
+      }))
+    );
+  };
 
   return (
     <div className="space-y-6">
       {/* Top Banner & Quick Action */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Resident Portal</h1>
+          <h1 className="text-xl font-display font-semibold text-slate-900 tracking-tight">Resident Portal</h1>
           <p className="text-xs text-slate-500 mt-1">
             Welcome, {profile?.full_name}. Manage and track your residential complaints.
           </p>
@@ -174,13 +261,158 @@ export const ResidentDashboard: React.FC = () => {
             }
             setShowModal(true);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-sm shadow-sm transition-colors"
+          className="group inline-flex items-center gap-2 px-4 py-2.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg font-semibold text-sm shadow-sm transition-all duration-300 ease-smooth hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
         >
           <PlusCircle className="h-4 w-4" />
           <span>New Complaint</span>
+          <ArrowUpRight className="btn-arrow h-3.5 w-3.5" />
         </button>
 
       </div>
+
+      {/* Personal mini-dashboard */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="card-interactive animate-fade-in-up bg-white p-4 rounded-xl border border-slate-200 shadow-sm" style={{ animationDelay: '0ms' }}>
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Open</span>
+          <span className="text-2xl font-display font-semibold text-indigo-600 mt-1 block">{openCountDisplay}</span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">Not yet closed</span>
+        </div>
+        <div className="card-interactive animate-fade-in-up bg-white p-4 rounded-xl border border-slate-200 shadow-sm" style={{ animationDelay: '60ms' }}>
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Pending Your Confirmation</span>
+          <span className="text-2xl font-display font-semibold text-orange-600 mt-1 block">{pendingCountDisplay}</span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">Awaiting your sign-off</span>
+        </div>
+        <div className="card-interactive animate-fade-in-up bg-white p-4 rounded-xl border border-slate-200 shadow-sm" style={{ animationDelay: '120ms' }}>
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Closed</span>
+          <span className="text-2xl font-display font-semibold text-emerald-600 mt-1 block">{closedCountDisplay}</span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">Resolved &amp; confirmed</span>
+        </div>
+        <div className="card-interactive animate-fade-in-up bg-white p-4 rounded-xl border border-slate-200 shadow-sm" style={{ animationDelay: '180ms' }}>
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">This Month</span>
+          <span className="text-2xl font-display font-semibold text-slate-900 mt-1 block">{thisMonthCountDisplay}</span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">Complaints lodged</span>
+        </div>
+      </div>
+
+      {/* Society Notices & Polls */}
+      {(announcements.length > 0 || polls.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {announcements.length > 0 && (
+            <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-1.5">
+                <span className="icon-tile bg-indigo-50"><Megaphone className="h-4 w-4 text-indigo-600" /></span>
+                <h2 className="font-display font-semibold text-slate-800 text-sm">Society Notices</h2>
+              </div>
+              <div className="p-4 space-y-2.5 max-h-72 overflow-y-auto">
+                {announcements.map((a) => {
+                  const borderColor = a.severity === 'event' ? 'border-l-emerald-500' : a.severity === 'warning' ? 'border-l-amber-500' : 'border-l-indigo-500';
+                  return (
+                    <div key={a.id} className={`p-3 bg-slate-50 rounded-lg border-l-4 ${borderColor}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-xs text-slate-900">{a.title}</span>
+                        <span className="text-[10px] text-slate-400">{new Date(a.created_at).toLocaleDateString()}</span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-1">{a.body}</p>
+                      <p className="text-[10px] text-slate-400 mt-1">Posted by {a.posted_by_name || 'Society Administrator'}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {polls.length > 0 && (
+            <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-1.5">
+                <span className="icon-tile bg-purple-50"><Vote className="h-4 w-4 text-purple-600" /></span>
+                <h2 className="font-display font-semibold text-slate-800 text-sm">Society Polls</h2>
+              </div>
+              <div className="p-4 space-y-4 max-h-72 overflow-y-auto">
+                {polls.map((p) => (
+                  <div key={p.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                    <p className="text-xs font-semibold text-slate-900">{p.question}</p>
+                    <div className="mt-2 space-y-1.5">
+                      {p.options.map((o: any) => {
+                        const pct = p.total_votes > 0 ? Math.round((o.vote_count / p.total_votes) * 100) : 0;
+                        const isMyVote = p.my_vote_option_id === o.id;
+                        if (p.my_vote_option_id) {
+                          return (
+                            <div key={o.id} className="relative">
+                              <div className="flex items-center justify-between text-[11px] mb-0.5">
+                                <span className={isMyVote ? 'font-bold text-purple-700' : 'text-slate-600'}>
+                                  {o.label}{isMyVote ? ' (your vote)' : ''}
+                                </span>
+                                <span className="text-slate-400">{pct}%</span>
+                              </div>
+                              <div className="bg-slate-200 rounded-full h-2 overflow-hidden">
+                                <div className="bg-purple-500 h-2 rounded-full" style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        }
+                        return (
+                          <button
+                            key={o.id}
+                            disabled={votingPollId === p.id}
+                            onClick={() => handleVote(p.id, o.id)}
+                            className="w-full text-left px-2.5 py-1.5 bg-white border border-slate-200 rounded-md text-[11px] text-slate-700 hover:border-purple-300 hover:bg-purple-50 transition-colors disabled:opacity-50"
+                          >
+                            {o.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1.5">{p.total_votes} vote(s) total</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Unpaid Dues Reminder */}
+      {unpaidDues.length > 0 && (
+        <div className="animate-fade-in-up bg-amber-50 border-2 border-amber-300 p-5 rounded-xl flex items-center gap-3">
+          <Wallet className="h-6 w-6 text-amber-600 shrink-0" />
+          <div>
+            <h3 className="text-sm font-display font-semibold text-amber-900">
+              Reminder: {unpaidDues.length} Unpaid Due{unpaidDues.length > 1 ? 's' : ''} &mdash; Rs {totalUnpaidDues.toLocaleString('en-PK')} Outstanding
+            </h3>
+            <p className="text-xs text-amber-700 mt-0.5">
+              {unpaidDues.length > 1
+                ? 'You have maintenance bills from multiple months still unpaid. Please settle these with the society office.'
+                : 'Please settle this month\'s maintenance bill with the society office.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* My Dues */}
+      {myDues.length > 0 && (
+        <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-1.5">
+            <span className="icon-tile bg-terracotta-50"><Wallet className="h-4 w-4 text-terracotta-600" /></span>
+            <h2 className="font-display font-semibold text-slate-800 text-sm">My Society Dues</h2>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {myDues.map((d) => (
+              <div key={d.id} className="px-6 py-3 flex items-center justify-between">
+                <div>
+                  <span className="text-sm font-semibold text-slate-900">
+                    {new Date(d.billing_month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                  </span>
+                  <span className="text-xs text-slate-500 ml-2">Property {d.property_number}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-bold text-slate-900">Rs {Number(d.amount).toLocaleString('en-PK')}</span>
+                  <StatusBadge status={d.status} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Pending Confirmations Alert (PR-10) */}
       {pendingConfirmations.length > 0 && (
@@ -205,7 +437,7 @@ export const ResidentDashboard: React.FC = () => {
                   <p className="text-xs text-slate-700 mt-1">{c.description}</p>
                 </div>
                 <button
-                  onClick={() => setConfirmModalComplaint(c)}
+                  onClick={() => { setConfirmModalComplaint(c); setRating(0); setFeedback(''); }}
                   className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors"
                 >
                   Review & Confirm
@@ -217,16 +449,27 @@ export const ResidentDashboard: React.FC = () => {
       )}
 
       {/* Complaints List */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="font-bold text-slate-800 text-sm">My Registered Complaints</h2>
-          <button
-            onClick={loadData}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-md"
-            title="Refresh"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <h2 className="font-display font-semibold text-slate-800 text-sm">My Registered Complaints</h2>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={handleExportCsv}
+              disabled={complaints.length === 0}
+              className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-700 px-2 py-1 rounded-md text-xs font-semibold disabled:opacity-40"
+              title="Export as CSV"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+            <button
+              onClick={loadData}
+              className="text-slate-400 hover:text-slate-600 p-1 rounded-md"
+              title="Refresh"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -239,8 +482,12 @@ export const ResidentDashboard: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {complaints.map((c) => (
-              <div key={c.id} className="p-6 hover:bg-slate-50 transition-colors">
+            {complaints.map((c, idx) => (
+              <div
+                key={c.id}
+                className="p-6 border-l-4 border-l-transparent hover:border-l-terracotta-400 hover:bg-terracotta-50/30 transition-all duration-300 ease-smooth animate-fade-in-up"
+                style={{ animationDelay: `${Math.min(idx, 8) * 40}ms` }}
+              >
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-bold text-sm text-slate-900">{c.complaint_number}</span>
@@ -281,20 +528,22 @@ export const ResidentDashboard: React.FC = () => {
                     <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                       <Paperclip className="h-3 w-3" /> Attachments ({attachmentsByComplaint[c.id]?.length || 0})
                     </span>
-                    <label className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 cursor-pointer flex items-center gap-1">
-                      {uploadingFor === c.id ? 'Uploading...' : '+ Add Photo'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,application/pdf"
-                        className="hidden"
-                        disabled={uploadingFor === c.id}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleAttachFileToExisting(c.id, file);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
+                    {!['closed', 'cancelled'].includes(c.status) && (
+                      <label className="text-[11px] font-semibold text-terracotta-600 hover:text-terracotta-700 cursor-pointer flex items-center gap-1">
+                        {uploadingFor === c.id ? 'Uploading...' : '+ Add Photo'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          className="hidden"
+                          disabled={uploadingFor === c.id}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleAttachFileToExisting(c.id, file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
                   {attachmentsByComplaint[c.id]?.length > 0 && (
                     <div className="flex flex-wrap gap-2">
@@ -367,8 +616,7 @@ export const ResidentDashboard: React.FC = () => {
       </div>
 
       {/* New Complaint Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={showModal}>
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900">Lodge New Society Complaint</h2>
             <p className="text-xs text-slate-500 mt-1">
@@ -432,7 +680,7 @@ export const ResidentDashboard: React.FC = () => {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe the fault clearly..."
-                  className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-emerald-500 focus:border-emerald-500"
+                  className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-terracotta-500 focus:border-terracotta-500"
                 />
               </div>
 
@@ -444,7 +692,7 @@ export const ResidentDashboard: React.FC = () => {
                   type="file"
                   accept="image/jpeg,image/png,image/webp,application/pdf"
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                  className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-terracotta-50 file:text-terracotta-700 hover:file:bg-terracotta-100"
                 />
                 {selectedFile && (
                   <p className="mt-1 text-[11px] text-slate-500">Selected: {selectedFile.name}</p>
@@ -487,19 +735,18 @@ export const ResidentDashboard: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold disabled:opacity-50"
+                  className="px-4 py-2 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-md text-xs font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Lodge Complaint'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Resident Confirmation / Rejection Modal (PR-10) */}
-      {confirmModalComplaint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <Modal show={!!confirmModalComplaint}>
+        {confirmModalComplaint && (
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Confirm Resolution</h3>
             <p className="text-xs text-slate-500 mt-1">
@@ -511,7 +758,29 @@ export const ResidentDashboard: React.FC = () => {
               <p>{confirmModalComplaint.description}</p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700 uppercase">
+                Rate the Work (if confirming)
+              </label>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setRating(rating === n ? 0 : n)}
+                    className="p-0.5"
+                    title={`${n} star${n > 1 ? 's' : ''}`}
+                  >
+                    <Star className={`h-6 w-6 ${n <= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
+                  </button>
+                ))}
+                {rating > 0 && (
+                  <span className="text-xs text-slate-500 ml-1">{rating}/5</span>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3 mt-4">
               <label className="block text-xs font-semibold text-slate-700 uppercase">
                 Feedback / Notes (Optional)
               </label>
@@ -529,7 +798,7 @@ export const ResidentDashboard: React.FC = () => {
                 type="button"
                 disabled={confirming}
                 onClick={() => handleResolutionResponse('confirmed')}
-                className="flex-1 inline-flex justify-center items-center gap-1.5 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors"
+                className="flex-1 inline-flex justify-center items-center gap-1.5 py-2.5 px-3 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors"
               >
                 <CheckCircle className="h-4 w-4" />
                 <span>Confirm & Close</span>
@@ -547,14 +816,14 @@ export const ResidentDashboard: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setConfirmModalComplaint(null)}
+              onClick={() => { setConfirmModalComplaint(null); setRating(0); }}
               className="mt-3 w-full py-1 text-center text-xs text-slate-400 hover:text-slate-600"
             >
               Cancel
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

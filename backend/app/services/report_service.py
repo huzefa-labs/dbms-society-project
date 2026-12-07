@@ -12,6 +12,7 @@ from app.models.entities import (
     IncidentComplaintLink,
     Profile,
     Property,
+    ResolutionConfirmation,
     UtilityCase,
     UtilityCompany,
     WorkAssignment,
@@ -135,16 +136,73 @@ async def get_staff_workload_report(db: AsyncSession) -> List[StaffWorkloadItem]
     )
 
     res = await db.execute(stmt)
+    workload_by_staff = {
+        row.staff_profile_id: row for row in res.all()
+    }
+
+    # Separate query: average resolution time over COMPLETED assignments (excluded above
+    # since the workload query only counts still-open work).
+    completed_stmt = (
+        select(
+            Profile.id.label("staff_profile_id"),
+            Profile.full_name.label("staff_name"),
+            func.count(WorkAssignment.id).label("completed_count"),
+            func.avg(
+                func.extract("epoch", WorkAssignment.completed_at - WorkAssignment.started_at) / 3600.0
+            ).label("avg_resolution_hours"),
+        )
+        .join(WorkAssignment, Profile.id == WorkAssignment.staff_profile_id)
+        .where(
+            Profile.role == "field_staff",
+            WorkAssignment.status == "completed",
+            WorkAssignment.started_at.is_not(None),
+            WorkAssignment.completed_at.is_not(None),
+        )
+        .group_by(Profile.id, Profile.full_name)
+    )
+    completed_res = await db.execute(completed_stmt)
+    completed_by_staff = {row.staff_profile_id: row for row in completed_res.all()}
+
+    # Third query: average resident rating per staff member, traced through
+    # work_assignments -> incidents -> incident_complaint_links -> complaints -> resolution_confirmations.
+    rating_stmt = (
+        select(
+            WorkAssignment.staff_profile_id.label("staff_profile_id"),
+            func.avg(ResolutionConfirmation.rating).label("avg_rating"),
+            func.count(ResolutionConfirmation.rating).label("rating_count"),
+        )
+        .join(Incident, Incident.id == WorkAssignment.incident_id)
+        .join(IncidentComplaintLink, IncidentComplaintLink.incident_id == Incident.id)
+        .join(Complaint, Complaint.id == IncidentComplaintLink.complaint_id)
+        .join(ResolutionConfirmation, ResolutionConfirmation.complaint_id == Complaint.id)
+        .where(
+            WorkAssignment.status == "completed",
+            ResolutionConfirmation.outcome == "confirmed",
+            ResolutionConfirmation.rating.is_not(None),
+        )
+        .group_by(WorkAssignment.staff_profile_id)
+    )
+    rating_res = await db.execute(rating_stmt)
+    rating_by_staff = {row.staff_profile_id: row for row in rating_res.all()}
+
+    all_staff_ids = set(workload_by_staff.keys()) | set(completed_by_staff.keys()) | set(rating_by_staff.keys())
     items = []
-    for row in res.all():
+    for staff_id in all_staff_ids:
+        w = workload_by_staff.get(staff_id)
+        c = completed_by_staff.get(staff_id)
+        r = rating_by_staff.get(staff_id)
         items.append(
             StaffWorkloadItem(
-                staff_profile_id=row.staff_profile_id,
-                staff_name=row.staff_name,
-                assigned_count=row.assigned_count,
-                in_progress_count=row.in_progress_count,
-                blocked_count=row.blocked_count,
-                total_active=row.total_active,
+                staff_profile_id=staff_id,
+                staff_name=(w.staff_name if w else c.staff_name),
+                assigned_count=w.assigned_count if w else 0,
+                in_progress_count=w.in_progress_count if w else 0,
+                blocked_count=w.blocked_count if w else 0,
+                total_active=w.total_active if w else 0,
+                completed_count=c.completed_count if c else 0,
+                avg_resolution_hours=round(c.avg_resolution_hours, 1) if c and c.avg_resolution_hours is not None else None,
+                avg_rating=round(r.avg_rating, 1) if r and r.avg_rating is not None else None,
+                rating_count=r.rating_count if r else 0,
             )
         )
     return items

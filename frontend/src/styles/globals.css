@@ -8,3 +8,46 @@
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   }
 }
+
+@layer components {
+  /* Lift + deepened shadow + a warm border tint on hover, so cards read as
+     tactile surfaces rather than flat rectangles. */
+  .card-interactive {
+    @apply transition-all duration-300 ease-smooth hover:-translate-y-1 hover:shadow-xl hover:border-terracotta-200;
+  }
+
+  /* Sheen sweep across primary buttons on hover: a thin diagonal highlight
+     that travels left-to-right, the classic "premium button" touch. */
+  .btn-sheen {
+    @apply relative overflow-hidden;
+  }
+  .btn-sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+    transform: translateX(-120%);
+    transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .btn-sheen:hover::after {
+    transform: translateX(120%);
+  }
+
+  /* A small tinted square behind a card-header icon — background color is set
+     per-usage (bg-{color}-50) alongside this class. Keeps every header icon
+     the same size/shape across the app instead of a bare floating glyph. */
+  .icon-tile {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg;
+  }
+
+  /* A trailing arrow that nudges up-right on hover — reserved for the handful
+     of primary "launch" actions (New Complaint, Sign In, Submit Request),
+     not every button, so it still reads as a deliberate accent. Parent needs
+     the `group` class. */
+  .btn-arrow {
+    @apply inline-block transition-transform duration-300 ease-smooth;
+  }
+  .group:hover .btn-arrow {
+    transform: translate(2px, -2px);
+  }
+}
