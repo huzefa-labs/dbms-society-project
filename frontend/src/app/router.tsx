@@ -33,7 +33,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="mt-5 w-full py-2.5 bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-all duration-300 ease-smooth"
+              className="mt-5 w-full py-2.5 bg-forest-600 hover:bg-forest-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-all duration-300 ease-smooth"
             >
               Reload
             </button>
@@ -150,7 +150,7 @@ export const AppRouter: React.FC = () => {
         <Route
           path="/bookings"
           element={
-            <ProtectedRoute allowedRoles={['resident', 'complaint_officer', 'administrator']}>
+            <ProtectedRoute allowedRoles={['resident', 'administrator']}>
               <BookingsPage />
             </ProtectedRoute>
           }

@@ -55,6 +55,11 @@ async def get_bookings(
     profile: Profile = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
+    # Facility booking approval is an administrative function, not a complaint-triage
+    # one — complaint officers have no visibility into it at all.
+    if profile.role == "complaint_officer":
+        raise ForbiddenError("Facility bookings are managed by the society administrator.")
+
     resident = None
     if profile.role == "resident":
         res = await db.execute(select(Resident).where(Resident.profile_id == profile.id))
@@ -80,7 +85,7 @@ async def update_booking_status(
         if not resident:
             raise ForbiddenError("Resident profile not found.")
         await cancel_booking(db, booking_id, resident, request_id)
-    elif actor.role in ("administrator", "complaint_officer"):
+    elif actor.role == "administrator":
         if data.status == "approved":
             await approve_booking(db, booking_id, actor, request_id)
         else:

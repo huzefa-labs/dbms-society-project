@@ -14,6 +14,7 @@ from app.models.entities import (
 )
 from app.schemas.assignment_schemas import AssignmentStatusUpdate, WorkAssignmentCreate
 from app.services.audit_service import log_audit_event
+from app.services.notification_service import notify_profiles
 
 
 async def create_work_assignment(
@@ -100,6 +101,16 @@ async def create_work_assignment(
             "staff_profile_id": str(staff.id),
             "assigned_by": str(officer_profile.id),
         },
+    )
+
+    await notify_profiles(
+        db,
+        [staff.id],
+        "assignment",
+        "New Work Assignment",
+        f"You've been assigned to incident: {incident.title}.",
+        target_type="work_assignment",
+        target_id=assignment.id,
     )
 
     await db.commit()

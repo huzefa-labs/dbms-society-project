@@ -485,7 +485,7 @@ class Attachment(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "entity_type IN ('complaint', 'incident', 'utility_case', 'assignment')",
+            "entity_type IN ('complaint', 'incident', 'utility_case', 'assignment', 'monthly_due', 'document_request')",
             name="chk_attachments_entity_type",
         ),
     )
@@ -610,7 +610,10 @@ class MonthlyDue(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     __table_args__ = (
-        CheckConstraint("status IN ('unpaid', 'paid')", name="chk_monthly_dues_status"),
+        CheckConstraint(
+            "status IN ('unpaid', 'pending_verification', 'paid')",
+            name="chk_monthly_dues_status",
+        ),
         UniqueConstraint("property_id", "billing_month", name="uq_monthly_dues_property_month"),
     )
 
@@ -659,3 +662,63 @@ class FacilityBooking(Base):
     facility = relationship("Facility", back_populates="bookings")
     resident = relationship("Resident")
     approver = relationship("Profile", foreign_keys=[approved_by])
+
+
+class Visitor(Base):
+    """A resident's pre-approved expected guest, so the gate/security desk (officer/admin
+    view) has an advance record instead of relying on a phone call at the gate."""
+
+    __tablename__ = "visitors"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    resident_id = Column(UUID(as_uuid=True), ForeignKey("residents.id", ondelete="RESTRICT"), nullable=False)
+    visitor_name = Column(String(150), nullable=False)
+    visitor_phone = Column(String(30), nullable=True)
+    purpose = Column(Text, nullable=True)
+    expected_date = Column(Date, nullable=False)
+    status = Column(String(20), nullable=False, default="expected")
+    checked_in_at = Column(DateTime(timezone=True), nullable=True)
+    checked_out_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('expected', 'checked_in', 'checked_out', 'cancelled')",
+            name="chk_visitors_status",
+        ),
+    )
+
+    resident = relationship("Resident")
+
+
+class DocumentRequest(Base):
+    """A resident's request for an administrative document (residency certificate, NOC,
+    ownership proof) that only the society office can issue."""
+
+    __tablename__ = "document_requests"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    resident_id = Column(UUID(as_uuid=True), ForeignKey("residents.id", ondelete="RESTRICT"), nullable=False)
+    property_id = Column(UUID(as_uuid=True), ForeignKey("properties.id", ondelete="RESTRICT"), nullable=False)
+    request_type = Column(String(40), nullable=False)
+    note = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="pending")
+    admin_note = Column(Text, nullable=True)
+    processed_by = Column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    processed_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "request_type IN ('residency_certificate', 'noc', 'ownership_proof', 'other')",
+            name="chk_document_requests_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'issued', 'rejected')",
+            name="chk_document_requests_status",
+        ),
+    )
+
+    resident = relationship("Resident")
+    property = relationship("Property")
+    processor = relationship("Profile", foreign_keys=[processed_by])

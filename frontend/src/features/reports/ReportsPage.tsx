@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../app/auth';
 import { api } from '../../api/client';
 import {
   RefreshCw,
@@ -9,6 +10,8 @@ import {
 } from 'lucide-react';
 
 export const ReportsPage: React.FC = () => {
+  const { profile } = useAuth();
+  const isAdmin = profile?.role === 'administrator';
   const [summary, setSummary] = useState<any | null>(null);
   const [recurringFaults, setRecurringFaults] = useState<any[]>([]);
   const [staffWorkload, setStaffWorkload] = useState<any[]>([]);
@@ -18,10 +21,12 @@ export const ReportsPage: React.FC = () => {
   const loadReports = async () => {
     setLoading(true);
     try {
+      // Staff performance is an administrative view — complaint officers have no
+      // access to it, so only request it when there's someone allowed to see it.
       const [sumRes, recRes, staffRes, utilRes] = await Promise.all([
         api.getDashboardSummary(),
         api.getRecurringFaults(90),
-        api.getStaffWorkload(),
+        isAdmin ? api.getStaffWorkload() : Promise.resolve({ data: [] }),
         api.getUtilityPerformance(),
       ]);
       setSummary(sumRes.data);
@@ -37,6 +42,7 @@ export const ReportsPage: React.FC = () => {
 
   useEffect(() => {
     loadReports();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -64,25 +70,25 @@ export const ReportsPage: React.FC = () => {
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">New Complaints</span>
-            <span className="text-2xl font-black text-blue-600 mt-1 block">{summary.new_complaints_count}</span>
+            <span className="text-2xl font-black text-forest-700 mt-1 block">{summary.new_complaints_count}</span>
             <span className="text-[10px] text-slate-400 mt-0.5 block">Awaiting review</span>
           </div>
 
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Active Pending</span>
-            <span className="text-2xl font-black text-indigo-600 mt-1 block">{summary.pending_complaints_count}</span>
+            <span className="text-2xl font-black text-forest-600 mt-1 block">{summary.pending_complaints_count}</span>
             <span className="text-[10px] text-slate-400 mt-0.5 block">Not closed/cancelled</span>
           </div>
 
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Open Incidents</span>
-            <span className="text-2xl font-black text-purple-600 mt-1 block">{summary.open_incidents_count}</span>
+            <span className="text-2xl font-black text-amber-600 mt-1 block">{summary.open_incidents_count}</span>
             <span className="text-[10px] text-slate-400 mt-0.5 block">Shared fault clusters</span>
           </div>
 
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Pending Resident</span>
-            <span className="text-2xl font-black text-orange-600 mt-1 block">{summary.pending_confirmations_count}</span>
+            <span className="text-2xl font-black text-amber-500 mt-1 block">{summary.pending_confirmations_count}</span>
             <span className="text-[10px] text-slate-400 mt-0.5 block">Awaiting sign-off</span>
           </div>
 
@@ -100,13 +106,13 @@ export const ReportsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Grid: Recurring Faults & Staff Workload */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Grid: Recurring Faults & Staff Workload (staff performance is admin-only) */}
+      <div className={`grid grid-cols-1 ${isAdmin ? 'lg:grid-cols-2' : ''} gap-6`}>
         {/* Recurring Fault Trends (PR-11, Section 12.2) */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="icon-tile bg-purple-50"><TrendingUp className="h-4 w-4 text-purple-600" /></span>
+              <span className="icon-tile bg-amber-50"><TrendingUp className="h-4 w-4 text-amber-600" /></span>
               <h2 className="font-display font-semibold text-slate-800 text-sm">Recurring Fault Patterns (90 Days)</h2>
             </div>
             <span className="text-xs text-slate-400">Advisory Indicator</span>
@@ -127,7 +133,7 @@ export const ReportsPage: React.FC = () => {
                         <div className="text-[11px] text-slate-500">{rf.area_description}</div>
                       )}
                     </div>
-                    <span className="px-2.5 py-1 bg-purple-100 text-purple-800 text-xs font-bold rounded-full font-mono">
+                    <span className="px-2.5 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-full font-mono">
                       {rf.incident_count} Incidents
                     </span>
                   </div>
@@ -137,11 +143,12 @@ export const ReportsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Staff Workload Distribution (Section 12.4) */}
+        {/* Staff Workload Distribution (Section 12.4) — administrator only */}
+        {isAdmin && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="icon-tile bg-terracotta-50"><Wrench className="h-4 w-4 text-terracotta-600" /></span>
+              <span className="icon-tile bg-forest-50"><Wrench className="h-4 w-4 text-forest-600" /></span>
               <h2 className="font-display font-semibold text-slate-800 text-sm">Staff Workload Distribution</h2>
             </div>
           </div>
@@ -170,7 +177,7 @@ export const ReportsPage: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <span className="px-2.5 py-1 bg-terracotta-100 text-terracotta-800 text-xs font-bold rounded-full font-mono">
+                    <span className="px-2.5 py-1 bg-forest-100 text-forest-800 text-xs font-bold rounded-full font-mono">
                       {sw.total_active} Active
                     </span>
                   </div>
@@ -179,13 +186,14 @@ export const ReportsPage: React.FC = () => {
             )}
           </div>
         </div>
+        )}
       </div>
 
       {/* External Utility Performance (Section 12.3) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="icon-tile bg-indigo-50"><Truck className="h-4 w-4 text-indigo-600" /></span>
+            <span className="icon-tile bg-slate-100"><Truck className="h-4 w-4 text-slate-700" /></span>
             <h2 className="font-display font-semibold text-slate-800 text-sm">External Utility Response Times</h2>
           </div>
           <span className="text-xs text-slate-400">K-Electric • SSGC • Water Board</span>

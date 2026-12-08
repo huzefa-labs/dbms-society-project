@@ -7,7 +7,13 @@ from app.core.permissions import get_current_resident, require_role
 from app.database import get_db
 from app.models.entities import Profile, Resident
 from app.schemas.dues_schemas import DuesUpdateRequest, GenerateDuesRequest, MonthlyDueResponse
-from app.services.dues_service import generate_monthly_dues, get_resident_dues, list_all_dues, mark_due_paid
+from app.services.dues_service import (
+    generate_monthly_dues,
+    get_resident_dues,
+    list_all_dues,
+    mark_due_paid,
+    submit_payment_proof,
+)
 
 router = APIRouter(prefix="", tags=["Society Dues"])
 
@@ -59,3 +65,16 @@ async def get_my_dues(
     db: AsyncSession = Depends(get_db),
 ):
     return await get_resident_dues(db, resident)
+
+
+@router.post("/me/dues/{due_id}/submit-payment", response_model=MonthlyDueResponse)
+async def submit_due_payment(
+    due_id: uuid.UUID,
+    request: Request,
+    resident: Resident = Depends(get_current_resident),
+    db: AsyncSession = Depends(get_db),
+):
+    request_id = getattr(request.state, "request_id", None)
+    due = await submit_payment_proof(db, due_id, resident, request_id)
+    rows = await get_resident_dues(db, resident)
+    return next(r for r in rows if r["id"] == due.id)

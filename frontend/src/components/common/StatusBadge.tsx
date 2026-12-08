@@ -35,12 +35,21 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, isUrgent }) =>
         return 'bg-slate-100 text-slate-500 border-slate-200';
       case 'requested':
       case 'unpaid':
+      case 'expected':
         return 'bg-amber-50 text-amber-700 border-amber-200';
+      case 'pending_verification':
+        return 'bg-amber-50 text-amber-700 border-amber-300 font-semibold animate-pulse';
+      case 'checked_in':
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
       case 'approved':
       case 'paid':
+      case 'issued':
+      case 'checked_out':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       case 'rejected':
         return 'bg-red-50 text-red-700 border-red-300 font-semibold';
+      case 'pending':
+        return 'bg-amber-50 text-amber-700 border-amber-200';
       default:
         return 'bg-slate-50 text-slate-600 border-slate-200';
     }

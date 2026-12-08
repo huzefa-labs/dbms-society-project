@@ -43,13 +43,28 @@ type YouTubeBackgroundProps = {
 export const YouTubeBackground: React.FC<YouTubeBackgroundProps> = ({
   videoId,
   opacity = 0.1,
-  playbackRate = 0.5,
+  playbackRate = 0.75,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
 
   useEffect(() => {
     let cancelled = false;
+
+    // Best-effort: ask for the source's native 720p explicitly, and re-assert
+    // it on every state change — looping via playlist restart tends to drop
+    // back to a lower auto-selected quality, which reads as "buffery."
+    // Most viewers' embeds ignore manual quality control since YouTube
+    // deprecated the API-side override in 2018, so this is a hint, not a
+    // guarantee — the oversized iframe (full-bleed sizing below) is what
+    // actually biases YouTube's auto quality upward in practice.
+    const applyQuality = (player: any) => {
+      try {
+        player.setPlaybackQuality('hd720');
+      } catch {
+        // No-op on viewers where manual quality control isn't honored.
+      }
+    };
 
     loadYouTubeApi().then(() => {
       if (cancelled || !mountRef.current) return;
@@ -68,6 +83,7 @@ export const YouTubeBackground: React.FC<YouTubeBackgroundProps> = ({
           playsinline: 1,
           disablekb: 1,
           fs: 0,
+          vq: 'hd720',
         },
         events: {
           onReady: (e: any) => {
@@ -79,7 +95,11 @@ export const YouTubeBackground: React.FC<YouTubeBackgroundProps> = ({
             } catch {
               // Playback-rate control is a nicety; autoplay/loop/mute still work without it.
             }
+            applyQuality(e.target);
             e.target.playVideo();
+          },
+          onStateChange: (e: any) => {
+            if (e.data === window.YT.PlayerState.PLAYING) applyQuality(e.target);
           },
         },
       });

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.models.entities import Facility, FacilityBooking, Profile, Resident
 from app.services.audit_service import log_audit_event
+from app.services.notification_service import notify_profiles
 
 
 def _overlap_clause(facility_id: uuid.UUID, start: datetime.datetime, end: datetime.datetime, exclude_id: Optional[uuid.UUID] = None):
@@ -120,6 +121,18 @@ async def approve_booking(
         new_values={"status": "approved"},
     )
 
+    resident_obj = await db.get(Resident, booking.resident_id)
+    if resident_obj:
+        await notify_profiles(
+            db,
+            [resident_obj.profile_id],
+            "booking",
+            "Facility Booking Approved",
+            f"Your booking for {booking.start_time.strftime('%b %d, %H:%M')} has been approved.",
+            target_type="facility_booking",
+            target_id=booking.id,
+        )
+
     await db.commit()
     await db.refresh(booking)
     return booking
@@ -153,6 +166,18 @@ async def reject_booking(
         old_values={"status": old_status},
         new_values={"status": new_status},
     )
+
+    resident_obj = await db.get(Resident, booking.resident_id)
+    if resident_obj:
+        await notify_profiles(
+            db,
+            [resident_obj.profile_id],
+            "booking",
+            "Facility Booking Rejected",
+            f"Your booking for {booking.start_time.strftime('%b %d, %H:%M')} was rejected.",
+            target_type="facility_booking",
+            target_id=booking.id,
+        )
 
     await db.commit()
     await db.refresh(booking)

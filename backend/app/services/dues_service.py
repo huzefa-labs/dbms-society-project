@@ -6,9 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError
-from app.models.entities import MonthlyDue, Profile, Property, PropertyResident, Resident
+from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
+from app.core.permissions import check_property_authorization
+from app.models.entities import Attachment, MonthlyDue, Profile, Property, PropertyResident, Resident
 from app.services.audit_service import log_audit_event
+from app.services.notification_service import notify_profiles, notify_roles
 
 
 async def generate_monthly_dues(
@@ -118,6 +120,77 @@ async def get_resident_dues(db: AsyncSession, resident: Resident) -> List[dict]:
     return items
 
 
+async def submit_payment_proof(
+    db: AsyncSession,
+    due_id: uuid.UUID,
+    resident: Resident,
+    request_id: Optional[str] = None,
+) -> MonthlyDue:
+    """Moves a due from unpaid to pending_verification once the resident has attached
+    proof of payment — requires the attachment to already exist so this can't be used
+    to skip past actually uploading something."""
+    due = await db.get(MonthlyDue, due_id)
+    if not due:
+        raise NotFoundError("Due not found.")
+
+    is_authorized = await check_property_authorization(db, resident.id, due.property_id)
+    if not is_authorized:
+        raise ForbiddenError("You are not currently associated with this property's due.")
+
+    if due.status != "unpaid":
+        raise BadRequestError("Only an unpaid due can have payment proof submitted.")
+
+    proof_result = await db.execute(
+        select(Attachment).where(Attachment.entity_type == "monthly_due", Attachment.entity_id == due.id)
+    )
+    if proof_result.scalars().first() is None:
+        raise BadRequestError("Please attach proof of payment before submitting.")
+
+    old_status = due.status
+    due.status = "pending_verification"
+
+    await log_audit_event(
+        db,
+        action="SUBMIT_DUE_PAYMENT_PROOF",
+        entity_type="monthly_dues",
+        entity_id=due.id,
+        actor_profile_id=resident.profile_id,
+        request_id=request_id,
+        old_values={"status": old_status},
+        new_values={"status": due.status},
+    )
+
+    await notify_roles(
+        db,
+        ("administrator",),
+        "due_payment",
+        "Payment Proof Submitted",
+        "A resident submitted payment proof for a due awaiting verification.",
+        target_type="monthly_due",
+        target_id=due.id,
+    )
+
+    await db.commit()
+    await db.refresh(due)
+    return due
+
+
+async def _active_resident_profile_ids_for_property(db: AsyncSession, property_id: uuid.UUID) -> list:
+    today = datetime.date.today()
+    assoc_result = await db.execute(
+        select(PropertyResident.resident_id).where(
+            PropertyResident.property_id == property_id,
+            PropertyResident.valid_from <= today,
+            (PropertyResident.valid_until.is_(None) | (PropertyResident.valid_until >= today)),
+        )
+    )
+    resident_ids = [row[0] for row in assoc_result.all()]
+    if not resident_ids:
+        return []
+    residents_result = await db.execute(select(Resident.profile_id).where(Resident.id.in_(resident_ids)))
+    return [row[0] for row in residents_result.all()]
+
+
 async def mark_due_paid(
     db: AsyncSession,
     due_id: uuid.UUID,
@@ -143,6 +216,20 @@ async def mark_due_paid(
         old_values={"status": old_status},
         new_values={"status": status},
     )
+
+    if old_status != status:
+        profile_ids = await _active_resident_profile_ids_for_property(db, due.property_id)
+        if profile_ids:
+            verb = "confirmed as paid" if status == "paid" else "marked unpaid — please resubmit proof if this was a mistake"
+            await notify_profiles(
+                db,
+                profile_ids,
+                "due_payment",
+                "Due Payment Update",
+                f"Your maintenance due has been {verb}.",
+                target_type="monthly_due",
+                target_id=due.id,
+            )
 
     await db.commit()
     await db.refresh(due)

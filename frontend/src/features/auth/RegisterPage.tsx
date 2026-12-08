@@ -126,7 +126,7 @@ export const RegisterPage: React.FC = () => {
       <AuthBackground>
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
           <div className="backdrop-blur-2xl bg-slate-900/60 p-8 rounded-3xl shadow-2xl border border-white/10 text-center text-white">
-            <CheckCircle className="h-12 w-12 text-terracotta-400 mx-auto mb-3" />
+            <CheckCircle className="h-12 w-12 text-forest-400 mx-auto mb-3" />
             <h3 className="text-xl font-display font-semibold text-white">Registration Successful</h3>
             <p className="mt-2 text-sm text-slate-300 leading-relaxed">
               Your {role.replace('_', ' ')} account has been registered and initialized in the society database.
@@ -136,7 +136,7 @@ export const RegisterPage: React.FC = () => {
             </p>
             <button
               onClick={() => navigate('/login')}
-              className="mt-6 w-full py-2.5 px-4 rounded-xl font-semibold text-white btn-sheen bg-terracotta-600 hover:bg-terracotta-500 text-sm shadow-md transition-all"
+              className="mt-6 w-full py-2.5 px-4 rounded-xl font-semibold text-white btn-sheen bg-forest-600 hover:bg-forest-500 text-sm shadow-md transition-all"
             >
               Go to Sign In
             </button>
@@ -149,13 +149,13 @@ export const RegisterPage: React.FC = () => {
   return (
     <AuthBackground>
       <div className="sm:mx-auto sm:w-full sm:max-w-lg text-center">
-        <div className="h-14 w-14 rounded-2xl bg-terracotta-500/90 border border-terracotta-400/40 flex items-center justify-center font-bold text-white text-2xl mx-auto shadow-lg shadow-terracotta-950/40">
+        <div className="h-14 w-14 rounded-2xl bg-forest-500/90 border border-forest-400/40 flex items-center justify-center font-bold text-white text-2xl mx-auto shadow-lg shadow-forest-950/40">
           DS
         </div>
         <h2 className="mt-4 text-center text-2xl font-display font-semibold tracking-tight text-white drop-shadow-sm">
           Diamond Society Registration
         </h2>
-        <p className="mt-1 text-center text-xs font-medium text-terracotta-300 drop-shadow-sm">
+        <p className="mt-1 text-center text-xs font-medium text-forest-300 drop-shadow-sm">
           Diamond Society, Karachi • Create Your Profile
         </p>
       </div>
@@ -180,7 +180,7 @@ export const RegisterPage: React.FC = () => {
                 onClick={() => setRole('resident')}
                 className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition-all ${
                   role === 'resident'
-                    ? 'bg-terracotta-600/30 border-terracotta-400 text-terracotta-300 shadow-sm'
+                    ? 'bg-forest-600/30 border-forest-400 text-forest-300 shadow-sm'
                     : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -241,7 +241,7 @@ export const RegisterPage: React.FC = () => {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-terracotta-500 focus:border-terracotta-500"
+                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-forest-500 focus:border-forest-500"
                   placeholder="e.g. Tariq Khan"
                 />
               </div>
@@ -254,7 +254,7 @@ export const RegisterPage: React.FC = () => {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-terracotta-500 focus:border-terracotta-500"
+                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-forest-500 focus:border-forest-500"
                   placeholder="+92-300-1234567"
                 />
               </div>
@@ -270,7 +270,7 @@ export const RegisterPage: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-terracotta-500 focus:border-terracotta-500"
+                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-forest-500 focus:border-forest-500"
                   placeholder="user@example.com"
                 />
               </div>
@@ -285,7 +285,7 @@ export const RegisterPage: React.FC = () => {
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-terracotta-500 focus:border-terracotta-500"
+                  className="mt-1 block w-full px-3.5 py-2 bg-slate-800/90 border border-slate-600 rounded-xl text-white placeholder-slate-400 text-sm focus:ring-2 focus:ring-forest-500 focus:border-forest-500"
                   placeholder="••••••••"
                 />
               </div>
@@ -293,8 +293,8 @@ export const RegisterPage: React.FC = () => {
 
             {/* Resident Role Specifics */}
             {role === 'resident' && (
-              <div className="p-4 rounded-xl bg-slate-800/50 border border-terracotta-500/30 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-terracotta-400 uppercase tracking-wider">
+              <div className="p-4 rounded-xl bg-slate-800/50 border border-forest-500/30 space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-forest-400 uppercase tracking-wider">
                   <Home className="h-4 w-4" />
                   <span>Property & Occupancy Details</span>
                 </div>
@@ -305,7 +305,7 @@ export const RegisterPage: React.FC = () => {
                     <select
                       value={selectedBlockId}
                       onChange={(e) => handleBlockChange(e.target.value)}
-                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-terracotta-500"
+                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-forest-500"
                     >
                       {blocks.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -320,7 +320,7 @@ export const RegisterPage: React.FC = () => {
                     <select
                       value={relationshipType}
                       onChange={(e) => setRelationshipType(e.target.value)}
-                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-terracotta-500"
+                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-forest-500"
                     >
                       <option value="owner">Owner</option>
                       <option value="tenant">Tenant (On Rent)</option>
@@ -337,7 +337,7 @@ export const RegisterPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setIsNewProperty(true)}
-                        className="text-[11px] text-terracotta-400 hover:underline"
+                        className="text-[11px] text-forest-400 hover:underline"
                       >
                         + Add new property unit
                       </button>
@@ -345,7 +345,7 @@ export const RegisterPage: React.FC = () => {
                     <select
                       value={selectedPropertyId}
                       onChange={(e) => setSelectedPropertyId(e.target.value)}
-                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-terracotta-500"
+                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-forest-500"
                     >
                       {properties.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -372,7 +372,7 @@ export const RegisterPage: React.FC = () => {
                       value={newPropertyNumber}
                       onChange={(e) => setNewPropertyNumber(e.target.value)}
                       placeholder="e.g. A-305 or House 42"
-                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-terracotta-500"
+                      className="mt-1 block w-full px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-xs focus:ring-forest-500"
                     />
                   </div>
                 )}
@@ -464,7 +464,7 @@ export const RegisterPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white btn-sheen bg-terracotta-600 hover:bg-terracotta-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-terracotta-500 transition-all disabled:opacity-50"
+              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white btn-sheen bg-forest-600 hover:bg-forest-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-forest-500 transition-all disabled:opacity-50"
             >
               <UserPlus className="h-4 w-4 mr-2" />
               {isSubmitting ? 'Registering...' : `Register as ${role.replace('_', ' ')}`}
@@ -473,7 +473,7 @@ export const RegisterPage: React.FC = () => {
 
           <div className="mt-5 text-center">
             <span className="text-xs text-slate-400">Already registered? </span>
-            <Link to="/login" className="text-xs font-semibold text-terracotta-400 hover:text-terracotta-300 underline underline-offset-2">
+            <Link to="/login" className="text-xs font-semibold text-forest-400 hover:text-forest-300 underline underline-offset-2">
               Sign In
             </Link>
           </div>

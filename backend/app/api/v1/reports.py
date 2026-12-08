@@ -30,7 +30,9 @@ async def recurring_faults(
 
 @router.get("/staff-workload", response_model=List[StaffWorkloadItem])
 async def staff_workload(
-    profile: Profile = Depends(require_role("complaint_officer", "administrator")),
+    # Staff performance is an administrative concern, not something complaint
+    # officers review — they only handle complaint triage.
+    profile: Profile = Depends(require_role("administrator")),
     db: AsyncSession = Depends(get_db),
 ):
     return await get_staff_workload_report(db)

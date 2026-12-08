@@ -16,7 +16,7 @@ import {
 
 export const BookingsPage: React.FC = () => {
   const { profile } = useAuth();
-  const isApprover = profile?.role === 'complaint_officer' || profile?.role === 'administrator';
+  const isApprover = profile?.role === 'administrator';
 
   const [facilities, setFacilities] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
@@ -143,7 +143,7 @@ export const BookingsPage: React.FC = () => {
         <div>
           <h1 className="text-xl font-display font-semibold text-slate-900 tracking-tight">Society Facility Booking</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Reserve shared society amenities for events and gatherings. Requests are reviewed by the complaint officer or administrator.
+            Reserve shared society amenities for events and gatherings. Requests are reviewed by the society administrator.
           </p>
         </div>
         <button
@@ -160,7 +160,7 @@ export const BookingsPage: React.FC = () => {
         {profile?.role === 'resident' && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 lg:col-span-1">
             <h2 className="font-display font-semibold text-slate-800 text-sm flex items-center gap-1.5">
-              <span className="icon-tile bg-terracotta-50"><CalendarCheck className="h-4 w-4 text-terracotta-600" /></span>
+              <span className="icon-tile bg-forest-50"><CalendarCheck className="h-4 w-4 text-forest-600" /></span>
               Request a Booking
             </h2>
 
@@ -230,7 +230,7 @@ export const BookingsPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="group w-full py-2.5 flex items-center justify-center gap-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-lg text-sm font-semibold shadow-sm disabled:opacity-50"
+                className="group w-full py-2.5 flex items-center justify-center gap-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white rounded-lg text-sm font-semibold shadow-sm disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Submit Request'}
                 {!submitting && <ArrowUpRight className="btn-arrow h-3.5 w-3.5" />}
@@ -281,7 +281,7 @@ export const BookingsPage: React.FC = () => {
                     <div className="mt-2 flex items-center gap-2">
                       <button
                         onClick={() => handleStatusUpdate(b.id, 'approved')}
-                        className="flex-1 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1"
+                        className="flex-1 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                       </button>
@@ -367,7 +367,7 @@ export const BookingsPage: React.FC = () => {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleStatusUpdate(b.id, 'approved')}
-                              className="px-2 py-1 bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 rounded text-[11px] font-semibold"
+                              className="px-2 py-1 bg-forest-50 hover:bg-forest-100 text-forest-700 rounded text-[11px] font-semibold"
                             >
                               Approve
                             </button>

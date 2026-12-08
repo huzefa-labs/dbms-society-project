@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
-from app.core.permissions import get_current_profile
+from app.core.permissions import check_property_authorization, get_current_profile
 from app.database import get_db
-from app.models.entities import Attachment, Complaint, Profile, Resident
+from app.models.entities import Attachment, Complaint, DocumentRequest, MonthlyDue, Profile, Resident
 
 router = APIRouter(prefix="/attachments", tags=["Attachments & Storage"])
 settings = get_settings()
@@ -35,23 +35,40 @@ def build_download_url(storage_path: str) -> str:
 
 
 async def _assert_can_access_entity(db: AsyncSession, profile: Profile, entity_type: str, entity_id: uuid.UUID) -> None:
-    """Residents may only attach/view files on their own complaints; other roles are unrestricted."""
+    """Residents may only attach/view files on their own records; other roles are unrestricted."""
     if profile.role != "resident":
         return
-    if entity_type != "complaint":
-        raise ForbiddenError("Residents may only attach files to their own complaints.")
-    complaint = await db.get(Complaint, entity_id)
-    if not complaint:
-        raise NotFoundError("Complaint not found.")
+
     resident_res = await db.execute(select(Resident).where(Resident.profile_id == profile.id))
     resident = resident_res.scalars().first()
-    if not resident or complaint.resident_id != resident.id:
-        raise ForbiddenError("You do not have permission to access attachments for this complaint.")
+    if not resident:
+        raise ForbiddenError("Resident profile not found.")
+
+    if entity_type == "complaint":
+        complaint = await db.get(Complaint, entity_id)
+        if not complaint:
+            raise NotFoundError("Complaint not found.")
+        if complaint.resident_id != resident.id:
+            raise ForbiddenError("You do not have permission to access attachments for this complaint.")
+    elif entity_type == "monthly_due":
+        due = await db.get(MonthlyDue, entity_id)
+        if not due:
+            raise NotFoundError("Due not found.")
+        if not await check_property_authorization(db, resident.id, due.property_id):
+            raise ForbiddenError("You do not have permission to access attachments for this due.")
+    elif entity_type == "document_request":
+        doc_request = await db.get(DocumentRequest, entity_id)
+        if not doc_request:
+            raise NotFoundError("Document request not found.")
+        if doc_request.resident_id != resident.id:
+            raise ForbiddenError("You do not have permission to access attachments for this request.")
+    else:
+        raise ForbiddenError("Residents may only attach files to their own complaints, dues, or document requests.")
 
 
 @router.post("/upload", response_model=AttachmentResponse, status_code=status.HTTP_201_CREATED)
 async def upload_attachment(
-    entity_type: str = Query(..., description="complaint, incident, utility_case, assignment"),
+    entity_type: str = Query(..., description="complaint, incident, utility_case, assignment, monthly_due, document_request"),
     entity_id: uuid.UUID = Query(...),
     file: UploadFile = File(...),
     profile: Profile = Depends(get_current_profile),

@@ -9,6 +9,9 @@ from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.models.entities import Announcement, Poll, PollOption, PollVote, Profile, Resident
 from app.schemas.community_schemas import AnnouncementCreate, PollCreate
 from app.services.audit_service import log_audit_event
+from app.services.notification_service import notify_roles
+
+ALL_ROLES = ("resident", "complaint_officer", "field_staff", "administrator")
 
 
 async def create_announcement(
@@ -34,6 +37,17 @@ async def create_announcement(
         actor_profile_id=actor_profile.id,
         request_id=request_id,
         new_values={"title": data.title, "severity": data.severity},
+    )
+
+    await notify_roles(
+        db,
+        ALL_ROLES,
+        "announcement",
+        f"New Announcement: {data.title}",
+        data.body[:200],
+        exclude_profile_id=actor_profile.id,
+        target_type="announcement",
+        target_id=announcement.id,
     )
 
     await db.commit()
@@ -110,6 +124,17 @@ async def create_poll(
         actor_profile_id=actor_profile.id,
         request_id=request_id,
         new_values={"question": data.question, "option_count": len(data.options)},
+    )
+
+    await notify_roles(
+        db,
+        ("resident",),
+        "poll",
+        f"New Poll: {data.question}",
+        "Cast your vote in the resident portal.",
+        exclude_profile_id=actor_profile.id,
+        target_type="poll",
+        target_id=poll.id,
     )
 
     await db.commit()

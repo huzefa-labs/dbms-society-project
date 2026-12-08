@@ -10,7 +10,7 @@ class GenerateDuesRequest(BaseModel):
 
 
 class DuesUpdateRequest(BaseModel):
-    status: Literal["unpaid", "paid"]
+    status: Literal["unpaid", "pending_verification", "paid"]
 
 
 class MonthlyDueResponse(BaseModel):

@@ -7,26 +7,31 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Primary brand accent: a grounded copper/terracotta, deliberately away
-        // from the generic blue/green SaaS palette. Status semantics (success,
-        // warning, danger) stay on Tailwind's standard greens/ambers/reds in
-        // StatusBadge.tsx — this scale is for brand surfaces only (buttons,
-        // headers, logo mark, focus rings).
-        terracotta: {
-          50: '#FBF4F0',
-          100: '#F5E1D8',
-          200: '#E8BFA8',
-          300: '#D89875',
-          400: '#C77A4E',
-          500: '#B5612F',
-          600: '#9C4D23',
-          700: '#7D3D1C',
-          800: '#652F16',
-          900: '#4D2412',
+        // Primary brand accent: a deep, true forest green — deliberately not
+        // the washed-out mint/sage that reads as "sloppy green" on a photo
+        // background. Status semantics (success, warning, danger) stay on
+        // Tailwind's standard greens/ambers/reds in StatusBadge.tsx — this
+        // scale is for brand surfaces only (buttons, headers, logo mark,
+        // focus rings).
+        forest: {
+          50: '#F1F7F3',
+          100: '#DCEAE0',
+          200: '#B9D5C2',
+          300: '#8DB89C',
+          400: '#5E9873',
+          500: '#3F7A56',
+          600: '#2E6344',
+          700: '#234D35',
+          800: '#1A3B28',
+          900: '#122A1C',
         },
       },
       fontFamily: {
-        display: ['Outfit', 'system-ui', 'sans-serif'],
+        // Playfair Display for headings reads as formal/editorial without
+        // tipping into decorative — Inter carries all body/UI text so dense
+        // dashboard screens stay legible at small sizes.
+        display: ['Playfair Display', 'Georgia', 'serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       transitionTimingFunction: {
         smooth: 'cubic-bezier(0.16, 1, 0.3, 1)',

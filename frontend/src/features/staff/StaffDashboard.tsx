@@ -152,7 +152,7 @@ export const StaffDashboard: React.FC = () => {
                         setSelectedAssignment(a);
                         setTargetStatus('in_progress');
                       }}
-                      className="flex-1 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white font-semibold text-xs rounded transition-colors text-center"
+                      className="flex-1 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white font-semibold text-xs rounded transition-colors text-center"
                     >
                       Start Work
                     </button>
@@ -175,7 +175,7 @@ export const StaffDashboard: React.FC = () => {
                           setSelectedAssignment(a);
                           setTargetStatus('completed');
                         }}
-                        className="flex-1 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white font-semibold text-xs rounded text-center shadow-sm"
+                        className="flex-1 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white font-semibold text-xs rounded text-center shadow-sm"
                       >
                         Finish Work
                       </button>
@@ -205,7 +205,7 @@ export const StaffDashboard: React.FC = () => {
         {selectedAssignment && (
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">
-              Update Assignment Status: <span className="uppercase text-terracotta-600">{targetStatus.replace('_', ' ')}</span>
+              Update Assignment Status: <span className="uppercase text-forest-600">{targetStatus.replace('_', ' ')}</span>
             </h3>
             <p className="text-xs text-slate-500 mt-1">{selectedAssignment.incident_title}</p>
 
@@ -250,7 +250,7 @@ export const StaffDashboard: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold disabled:opacity-50"
+                  className="px-4 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white rounded text-xs font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : 'Submit Update'}
                 </button>

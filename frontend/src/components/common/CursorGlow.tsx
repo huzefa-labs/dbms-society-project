@@ -31,12 +31,12 @@ export const CursorGlow: React.FC = () => {
       <div
         ref={glowRef}
         aria-hidden
-        className="pointer-events-none fixed left-0 top-0 z-40 h-28 w-28 rounded-full bg-terracotta-400/20 blur-2xl transition-transform duration-500 ease-out"
+        className="pointer-events-none fixed left-0 top-0 z-40 h-28 w-28 rounded-full bg-forest-400/20 blur-2xl transition-transform duration-500 ease-out"
       />
       <div
         ref={ringRef}
         aria-hidden
-        className="pointer-events-none fixed left-0 top-0 z-40 h-6 w-6 rounded-full border-2 border-terracotta-400/70 transition-transform duration-150 ease-out"
+        className="pointer-events-none fixed left-0 top-0 z-40 h-6 w-6 rounded-full border-2 border-forest-400/70 transition-transform duration-150 ease-out"
       />
     </>
   );

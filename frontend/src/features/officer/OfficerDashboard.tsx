@@ -26,6 +26,11 @@ export const OfficerDashboard: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedComplaintIds, setSelectedComplaintIds] = useState<string[]>([]);
 
+  // Which queue is on screen — split into tabs so the incidents list (where
+  // linking/assignment actually happens) doesn't require scrolling past the
+  // whole complaint table to reach, especially as complaint volume grows.
+  const [activeView, setActiveView] = useState<'triage' | 'incidents'>('triage');
+
   // Create Incident Modal
   const [showIncidentModal, setShowIncidentModal] = useState(false);
   const [incidentTitle, setIncidentTitle] = useState('');
@@ -288,7 +293,33 @@ export const OfficerDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* Queue Tabs */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 pt-3 flex space-x-4">
+        <button
+          onClick={() => setActiveView('triage')}
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+            activeView === 'triage'
+              ? 'border-forest-600 text-forest-700'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <span>Complaint Triage Queue ({complaints.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveView('incidents')}
+          className={`shrink-0 whitespace-nowrap pb-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 border-b-2 ${
+            activeView === 'incidents'
+              ? 'border-forest-600 text-forest-700'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Layers className="h-4 w-4" />
+          <span>Active Society Incidents ({incidents.length})</span>
+        </button>
+      </div>
+
       {/* Triage & Complaints Table */}
+      {activeView === 'triage' && (
       <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -347,10 +378,15 @@ export const OfficerDashboard: React.FC = () => {
                       type="checkbox"
                       checked={selectedComplaintIds.includes(c.id)}
                       onChange={() => toggleSelectComplaint(c.id)}
-                      className="rounded border-slate-300 text-terracotta-600"
+                      className="rounded border-slate-300 text-forest-600"
                     />
                   </td>
-                  <td className="p-3 font-mono font-bold text-slate-900">{c.complaint_number}</td>
+                  <td className="p-3 max-w-[220px]">
+                    <span className="font-mono font-bold text-slate-900 block">{c.complaint_number}</span>
+                    <span className="text-slate-500 font-normal text-[11px] block truncate" title={c.description}>
+                      {c.description}
+                    </span>
+                  </td>
                   <td className="p-3 font-medium text-slate-700">{c.category_name}</td>
                   <td className="p-3 text-slate-600">{c.property_number || 'A-101'}</td>
                   <td className="p-3 uppercase font-mono text-[10px] text-slate-500">{c.intake_channel}</td>
@@ -396,8 +432,10 @@ export const OfficerDashboard: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* Incidents Management Table */}
+      {activeView === 'incidents' && (
       <div className="card-interactive animate-fade-in-up bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -443,7 +481,7 @@ export const OfficerDashboard: React.FC = () => {
 
                       <button
                         onClick={() => handleResolveIncident(inc.id)}
-                        className="px-2.5 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded text-xs font-semibold flex items-center gap-1 shadow-sm"
+                        className="px-2.5 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white rounded text-xs font-semibold flex items-center gap-1 shadow-sm"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>Mark Resolved</span>
@@ -487,6 +525,7 @@ export const OfficerDashboard: React.FC = () => {
           ))}
         </div>
       </div>
+      )}
 
       {/* Group Complaints into Incident Modal */}
       <Modal show={showIncidentModal}>
@@ -495,6 +534,28 @@ export const OfficerDashboard: React.FC = () => {
             <p className="text-xs text-slate-500 mt-1">
               Grouping {selectedComplaintIds.length} complaints into a single operational incident.
             </p>
+
+            {/* What the resident(s) actually wrote — shown before the incident fields so the
+                officer can judge whether this genuinely warrants an incident without having
+                to remember or re-open each complaint row. */}
+            <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-lg max-h-48 overflow-y-auto space-y-2.5">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Original Complaint Description(s)</p>
+              {complaints
+                .filter((c) => selectedComplaintIds.includes(c.id))
+                .map((c) => (
+                  <div key={c.id} className="text-xs bg-white p-2.5 rounded-md border border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-slate-800">{c.complaint_number}</span>
+                      <span className="text-slate-500">{c.category_name} &bull; {c.property_number}</span>
+                      {c.is_urgent && <span className="text-rose-600 font-bold text-[10px]">URGENT</span>}
+                    </div>
+                    <p className="text-slate-700 mt-1">{c.description}</p>
+                    {c.urgency_reason && (
+                      <p className="text-rose-600 italic mt-0.5">Hazard: {c.urgency_reason}</p>
+                    )}
+                  </div>
+                ))}
+            </div>
 
             <form onSubmit={handleGroupIntoIncident} className="mt-4 space-y-4">
               <div>
@@ -627,7 +688,7 @@ export const OfficerDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleAssignStaff}
-                  className="px-4 py-1.5 btn-sheen bg-terracotta-600 hover:bg-terracotta-700 text-white rounded-md text-xs font-semibold"
+                  className="px-4 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white rounded-md text-xs font-semibold"
                 >
                   Dispatch Staff
                 </button>

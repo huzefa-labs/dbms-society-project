@@ -185,9 +185,10 @@ export const api = {
   generateDues: (data: { amount_per_unit: number; billing_month: string }) =>
     apiClient.post('/admin/dues/generate', data),
   getAllDues: () => apiClient.get('/admin/dues'),
-  updateDueStatus: (dueId: string, status: 'unpaid' | 'paid') =>
+  updateDueStatus: (dueId: string, status: 'unpaid' | 'pending_verification' | 'paid') =>
     apiClient.patch(`/admin/dues/${dueId}`, { status }),
   getMyDues: () => apiClient.get('/me/dues'),
+  submitDuePayment: (dueId: string) => apiClient.post(`/me/dues/${dueId}/submit-payment`),
 
   // Facility Booking
   getFacilities: () => apiClient.get('/facilities'),
@@ -196,4 +197,25 @@ export const api = {
   getBookings: () => apiClient.get('/facility-bookings'),
   updateBookingStatus: (bookingId: string, status: 'approved' | 'rejected' | 'cancelled') =>
     apiClient.patch(`/facility-bookings/${bookingId}/status`, { status }),
+
+  // Visitor Pre-Approval / Gate Pass
+  getVisitors: () => apiClient.get('/visitors'),
+  createVisitor: (data: { visitor_name: string; visitor_phone?: string; purpose?: string; expected_date: string }) =>
+    apiClient.post('/visitors', data),
+  updateVisitorStatus: (visitorId: string, status: 'checked_in' | 'checked_out' | 'cancelled') =>
+    apiClient.patch(`/visitors/${visitorId}/status`, { status }),
+
+  // Document / Certificate Requests
+  getMyDocumentRequests: () => apiClient.get('/document-requests/me'),
+  getAllDocumentRequests: () => apiClient.get('/document-requests'),
+  createDocumentRequest: (data: { property_id: string; request_type: string; note?: string }) =>
+    apiClient.post('/document-requests', data),
+  updateDocumentRequestStatus: (requestId: string, status: 'issued' | 'rejected', adminNote?: string) =>
+    apiClient.patch(`/document-requests/${requestId}/status`, { status, admin_note: adminNote }),
+
+  // Notifications
+  getNotifications: () => apiClient.get('/notifications'),
+  getUnreadNotificationCount: () => apiClient.get('/notifications/unread-count'),
+  markNotificationRead: (id: string) => apiClient.patch(`/notifications/${id}/read`),
+  markAllNotificationsRead: () => apiClient.post('/notifications/read-all'),
 };
