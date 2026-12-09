@@ -86,12 +86,13 @@ export const OfficerDashboard: React.FC = () => {
       setProperties(pRes.data || []);
       setResidents(rRes.data.items || []);
 
-      const attachmentEntries = await Promise.all(
-        loadedComplaints.map((c: any) =>
-          api.getAttachments('complaint', c.id).then((r) => [c.id, r.data] as const).catch(() => [c.id, []] as const)
-        )
-      );
-      setAttachmentsByComplaint(Object.fromEntries(attachmentEntries));
+      // One batched request instead of one per complaint — fired after the complaint
+      // table is already rendered, since evidence photos are secondary detail.
+      if (loadedComplaints.length > 0) {
+        api.getAttachmentsBulk('complaint', loadedComplaints.map((c: any) => c.id))
+          .then((r) => setAttachmentsByComplaint(r.data || {}))
+          .catch((err) => console.error('Failed to load attachments', err));
+      }
 
       if (catRes.data?.length) {
         setIncidentCatId(catRes.data[0].id);

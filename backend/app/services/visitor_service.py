@@ -11,21 +11,26 @@ from app.services.audit_service import log_audit_event
 from app.services.notification_service import notify_profiles
 
 
-async def _resident_property_label(db: AsyncSession, resident_id: uuid.UUID) -> Optional[str]:
+async def _property_labels_for_residents(db: AsyncSession, resident_ids: List[uuid.UUID]) -> dict:
+    """Batched in one query instead of one-per-resident — the per-row version this
+    replaced was an N+1 query that scaled linearly with the gate log's row count."""
+    if not resident_ids:
+        return {}
     today = datetime.date.today()
     result = await db.execute(
-        select(Block.name, Property.property_number)
+        select(PropertyResident.resident_id, Block.name, Property.property_number)
         .join(Property, Property.block_id == Block.id)
         .join(PropertyResident, PropertyResident.property_id == Property.id)
         .where(
-            PropertyResident.resident_id == resident_id,
+            PropertyResident.resident_id.in_(resident_ids),
             PropertyResident.valid_from <= today,
             (PropertyResident.valid_until.is_(None) | (PropertyResident.valid_until >= today)),
         )
-        .limit(1)
     )
-    row = result.first()
-    return f"{row[0]} - {row[1]}" if row else None
+    labels = {}
+    for resident_id, block_name, property_number in result.all():
+        labels.setdefault(resident_id, f"{block_name} - {property_number}")
+    return labels
 
 
 async def create_visitor_pass(
@@ -76,14 +81,14 @@ async def list_visitors(db: AsyncSession, resident: Optional[Resident] = None) -
 
     result = await db.execute(query)
     rows = result.all()
+    labels = await _property_labels_for_residents(db, [v.resident_id for v, _ in rows])
     items = []
     for visitor, resident_name in rows:
-        property_label = await _resident_property_label(db, visitor.resident_id)
         items.append({
             "id": visitor.id,
             "resident_id": visitor.resident_id,
             "resident_name": resident_name,
-            "property_label": property_label,
+            "property_label": labels.get(visitor.resident_id),
             "visitor_name": visitor.visitor_name,
             "visitor_phone": visitor.visitor_phone,
             "purpose": visitor.purpose,

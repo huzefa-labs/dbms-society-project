@@ -195,8 +195,8 @@ export const api = {
   requestBooking: (data: { facility_id: string; start_time: string; end_time: string; purpose?: string }) =>
     apiClient.post('/facility-bookings', data),
   getBookings: () => apiClient.get('/facility-bookings'),
-  updateBookingStatus: (bookingId: string, status: 'approved' | 'rejected' | 'cancelled') =>
-    apiClient.patch(`/facility-bookings/${bookingId}/status`, { status }),
+  updateBookingStatus: (bookingId: string, status: 'approved' | 'rejected' | 'cancelled', rejectionReason?: string) =>
+    apiClient.patch(`/facility-bookings/${bookingId}/status`, { status, rejection_reason: rejectionReason }),
 
   // Visitor Pre-Approval / Gate Pass
   getVisitors: () => apiClient.get('/visitors'),

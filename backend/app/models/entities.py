@@ -647,6 +647,7 @@ class FacilityBooking(Base):
     end_time = Column(DateTime(timezone=True), nullable=False)
     status = Column(String(20), nullable=False, default="requested")
     purpose = Column(Text, nullable=True)
+    rejection_reason = Column(Text, nullable=True)
     approved_by = Column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)

@@ -89,7 +89,7 @@ async def update_booking_status(
         if data.status == "approved":
             await approve_booking(db, booking_id, actor, request_id)
         else:
-            await reject_booking(db, booking_id, actor, data.status, request_id)
+            await reject_booking(db, booking_id, actor, data.status, data.rejection_reason, request_id)
     else:
         raise ForbiddenError("Not authorized to update bookings.")
 

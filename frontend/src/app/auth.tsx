@@ -197,17 +197,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 
   const logout = async () => {
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      // Ignored
-    }
+    const isDemo = (localStorage.getItem('cms_access_token') || '').startsWith('demo-token-');
     setToken(null);
     setProfile(null);
     setResident(null);
     localStorage.removeItem('cms_access_token');
     localStorage.removeItem('cms_user_profile');
     localStorage.removeItem('cms_resident_info');
+    // Demo sessions never created a real Supabase session, so there's nothing to
+    // invalidate server-side — skip the network round trip entirely. For a real
+    // session, clear local state first and let the Supabase call finish in the
+    // background rather than making the user wait on it.
+    if (!isDemo) {
+      supabase.auth.signOut().catch(() => {
+        // Ignored — local state is already cleared, which is what matters for the UI.
+      });
+    }
   };
 
   // Demo session helper for easy role switching and automated testing
@@ -226,9 +231,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('cms_resident_info', JSON.stringify(newResident));
     }
 
-    // Immediately sync with live database state for accurate property IDs
-    try {
-      const res = await api.me();
+    // Sync with live database state for accurate property IDs in the background —
+    // the optimistic values above are enough to render the portal immediately;
+    // the caller (login) doesn't need to wait on this network round trip.
+    api.me().then((res) => {
       if (res.data?.profile) {
         setProfile(res.data.profile);
         localStorage.setItem('cms_user_profile', JSON.stringify(res.data.profile));
@@ -237,9 +243,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setResident(res.data.resident);
         localStorage.setItem('cms_resident_info', JSON.stringify(res.data.resident));
       }
-    } catch {
+    }).catch(() => {
       // Keep optimistic values if offline
-    }
+    });
   };
 
 

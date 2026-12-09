@@ -12,14 +12,16 @@ from app.services.audit_service import log_audit_event
 from app.services.notification_service import notify_profiles, notify_roles
 
 
-async def _property_label(db: AsyncSession, property_id: uuid.UUID) -> Optional[str]:
+async def _property_labels(db: AsyncSession, property_ids: List[uuid.UUID]) -> dict:
+    """Batched in one query — avoids an N+1 query per document request row."""
+    if not property_ids:
+        return {}
     result = await db.execute(
-        select(Block.name, Property.property_number)
-        .join(Property, Property.block_id == Block.id)
-        .where(Property.id == property_id)
+        select(Property.id, Block.name, Property.property_number)
+        .join(Block, Property.block_id == Block.id)
+        .where(Property.id.in_(property_ids))
     )
-    row = result.first()
-    return f"{row[0]} - {row[1]}" if row else None
+    return {pid: f"{block_name} - {property_number}" for pid, block_name, property_number in result.all()}
 
 
 async def create_document_request(
@@ -78,6 +80,7 @@ async def list_document_requests(db: AsyncSession, resident: Optional[Resident] 
 
     result = await db.execute(query)
     rows = result.all()
+    labels = await _property_labels(db, [dr.property_id for dr, _ in rows])
     items = []
     for doc_request, resident_name in rows:
         items.append({
@@ -85,7 +88,7 @@ async def list_document_requests(db: AsyncSession, resident: Optional[Resident] 
             "resident_id": doc_request.resident_id,
             "resident_name": resident_name,
             "property_id": doc_request.property_id,
-            "property_label": await _property_label(db, doc_request.property_id),
+            "property_label": labels.get(doc_request.property_id),
             "request_type": doc_request.request_type,
             "note": doc_request.note,
             "status": doc_request.status,

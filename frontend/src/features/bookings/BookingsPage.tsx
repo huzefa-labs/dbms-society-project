@@ -30,6 +30,12 @@ export const BookingsPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
+  // Rejecting a booking requires a reason — tracked per booking id so the
+  // inline input can appear next to whichever request is being rejected.
+  const [rejectReasonFor, setRejectReasonFor] = useState<string | null>(null);
+  const [rejectReasonText, setRejectReasonText] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -97,13 +103,32 @@ export const BookingsPage: React.FC = () => {
     }
   };
 
-  const handleStatusUpdate = async (bookingId: string, status: 'approved' | 'rejected' | 'cancelled') => {
+  const handleStatusUpdate = async (bookingId: string, status: 'approved' | 'cancelled') => {
     try {
       await api.updateBookingStatus(bookingId, status);
-      toast.success(status === 'approved' ? 'Booking approved.' : status === 'rejected' ? 'Booking rejected.' : 'Booking cancelled.');
+      toast.success(status === 'approved' ? 'Booking approved.' : 'Booking cancelled.');
       await loadData();
     } catch (err: any) {
       toast.error(err.response?.data?.message || `Failed to ${status} booking.`);
+    }
+  };
+
+  const handleConfirmReject = async (bookingId: string) => {
+    if (!rejectReasonText.trim()) {
+      toast.error('Please enter a reason for rejecting this booking.');
+      return;
+    }
+    setRejecting(true);
+    try {
+      await api.updateBookingStatus(bookingId, 'rejected', rejectReasonText.trim());
+      toast.success('Booking rejected.');
+      setRejectReasonFor(null);
+      setRejectReasonText('');
+      await loadData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to reject booking.');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -278,20 +303,48 @@ export const BookingsPage: React.FC = () => {
                     </p>
                     <p className="text-[11px] text-slate-500">Requested by: <strong>{b.resident_name}</strong></p>
                     {b.purpose && <p className="text-xs text-slate-700 mt-1 italic">&ldquo;{b.purpose}&rdquo;</p>}
-                    <div className="mt-2 flex items-center gap-2">
-                      <button
-                        onClick={() => handleStatusUpdate(b.id, 'approved')}
-                        className="flex-1 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                      </button>
-                      <button
-                        onClick={() => handleStatusUpdate(b.id, 'rejected')}
-                        className="flex-1 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-md flex items-center justify-center gap-1"
-                      >
-                        <XCircle className="h-3.5 w-3.5" /> Reject
-                      </button>
-                    </div>
+                    {rejectReasonFor === b.id ? (
+                      <div className="mt-2 space-y-1.5">
+                        <input
+                          type="text"
+                          autoFocus
+                          value={rejectReasonText}
+                          onChange={(e) => setRejectReasonText(e.target.value)}
+                          placeholder="Reason for rejection (required)"
+                          className="w-full px-2 py-1.5 border border-red-300 rounded-md text-xs"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleConfirmReject(b.id)}
+                            disabled={rejecting}
+                            className="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-md disabled:opacity-50"
+                          >
+                            {rejecting ? 'Rejecting...' : 'Confirm Reject'}
+                          </button>
+                          <button
+                            onClick={() => { setRejectReasonFor(null); setRejectReasonText(''); }}
+                            className="px-3 py-1.5 border border-slate-300 text-slate-600 text-xs font-semibold rounded-md"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          onClick={() => handleStatusUpdate(b.id, 'approved')}
+                          className="flex-1 py-1.5 btn-sheen bg-forest-600 hover:bg-forest-700 text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                        </button>
+                        <button
+                          onClick={() => { setRejectReasonFor(b.id); setRejectReasonText(''); }}
+                          className="flex-1 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-md flex items-center justify-center gap-1"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -359,25 +412,58 @@ export const BookingsPage: React.FC = () => {
                     ) : null}
                     <td className="p-3 text-slate-500 font-mono">{formatDateTime(b.start_time)}</td>
                     <td className="p-3 text-slate-500 font-mono">{formatDateTime(b.end_time)}</td>
-                    <td className="p-3 text-slate-600">{b.purpose || '—'}</td>
+                    <td className="p-3 text-slate-600">
+                      {b.purpose || '—'}
+                      {b.status === 'rejected' && b.rejection_reason && (
+                        <div className="mt-1 text-[11px] text-rose-600 italic">Reason: {b.rejection_reason}</div>
+                      )}
+                    </td>
                     <td className="p-3"><StatusBadge status={b.status} /></td>
                     {isApprover && (
                       <td className="p-3 text-right">
                         {b.status === 'requested' && (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleStatusUpdate(b.id, 'approved')}
-                              className="px-2 py-1 bg-forest-50 hover:bg-forest-100 text-forest-700 rounded text-[11px] font-semibold"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              onClick={() => handleStatusUpdate(b.id, 'rejected')}
-                              className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded text-[11px] font-semibold"
-                            >
-                              Reject
-                            </button>
-                          </div>
+                          rejectReasonFor === b.id ? (
+                            <div className="space-y-1.5 min-w-[180px]">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={rejectReasonText}
+                                onChange={(e) => setRejectReasonText(e.target.value)}
+                                placeholder="Reason (required)"
+                                className="w-full px-2 py-1 border border-red-300 rounded text-[11px]"
+                              />
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => handleConfirmReject(b.id)}
+                                  disabled={rejecting}
+                                  className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-semibold disabled:opacity-50"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  onClick={() => { setRejectReasonFor(null); setRejectReasonText(''); }}
+                                  className="px-2 py-1 border border-slate-300 rounded text-[11px]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => handleStatusUpdate(b.id, 'approved')}
+                                className="px-2 py-1 bg-forest-50 hover:bg-forest-100 text-forest-700 rounded text-[11px] font-semibold"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                onClick={() => { setRejectReasonFor(b.id); setRejectReasonText(''); }}
+                                className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded text-[11px] font-semibold"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )
                         )}
                       </td>
                     )}

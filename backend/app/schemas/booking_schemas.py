@@ -23,6 +23,7 @@ class FacilityBookingCreate(BaseModel):
 
 class FacilityBookingStatusUpdate(BaseModel):
     status: Literal["approved", "rejected", "cancelled"]
+    rejection_reason: Optional[str] = Field(None, max_length=1000)
 
 
 class FacilityBookingResponse(BaseModel):
@@ -37,4 +38,5 @@ class FacilityBookingResponse(BaseModel):
     end_time: datetime
     status: str
     purpose: Optional[str] = None
+    rejection_reason: Optional[str] = None
     created_at: datetime

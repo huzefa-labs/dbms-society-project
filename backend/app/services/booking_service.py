@@ -143,18 +143,23 @@ async def reject_booking(
     booking_id: uuid.UUID,
     actor_profile: Profile,
     new_status: str,
+    rejection_reason: Optional[str] = None,
     request_id: Optional[str] = None,
 ) -> FacilityBooking:
-    """Handles both officer/admin rejection and resident/officer cancellation."""
+    """Handles admin rejection (reason required) and resident self-cancellation."""
     booking = await db.get(FacilityBooking, booking_id)
     if not booking:
         raise NotFoundError("Booking not found.")
     if booking.status in ("rejected", "cancelled"):
         raise ConflictError(f"Booking is already '{booking.status}'.")
+    if new_status == "rejected" and not (rejection_reason and rejection_reason.strip()):
+        raise BadRequestError("Please provide a reason for rejecting this booking.")
 
     old_status = booking.status
     booking.status = new_status
     booking.approved_by = actor_profile.id
+    if new_status == "rejected":
+        booking.rejection_reason = rejection_reason.strip()
 
     await log_audit_event(
         db,
@@ -164,17 +169,18 @@ async def reject_booking(
         actor_profile_id=actor_profile.id,
         request_id=request_id,
         old_values={"status": old_status},
-        new_values={"status": new_status},
+        new_values={"status": new_status, "rejection_reason": rejection_reason},
     )
 
     resident_obj = await db.get(Resident, booking.resident_id)
     if resident_obj:
+        reason_suffix = f" Reason: {rejection_reason.strip()}" if new_status == "rejected" else ""
         await notify_profiles(
             db,
             [resident_obj.profile_id],
             "booking",
             "Facility Booking Rejected",
-            f"Your booking for {booking.start_time.strftime('%b %d, %H:%M')} was rejected.",
+            f"Your booking for {booking.start_time.strftime('%b %d, %H:%M')} was rejected.{reason_suffix}",
             target_type="facility_booking",
             target_id=booking.id,
         )
@@ -250,6 +256,7 @@ async def list_bookings(db: AsyncSession, resident: Optional[Resident] = None) -
             "end_time": booking.end_time,
             "status": booking.status,
             "purpose": booking.purpose,
+            "rejection_reason": booking.rejection_reason,
             "created_at": booking.created_at,
         })
     return items

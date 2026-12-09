@@ -17,12 +17,12 @@ export const LoginPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
 
-  // A short, deliberate beat between "authenticated" and "dashboard mounted" —
-  // long enough to read as an intentional handoff, short enough to never feel
-  // like a stall.
+  // A short beat between "authenticated" and "dashboard mounted" — kept brief
+  // since real network latency (profile sync, dashboard data load) already
+  // provides enough of a transition; this isn't worth adding to it.
   const enterPortal = () => {
     setPortalLoading(true);
-    window.setTimeout(() => navigate('/'), 650);
+    window.setTimeout(() => navigate('/'), 200);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -125,7 +125,7 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen flex bg-white">
       {/* Left: brand/video panel — hidden below lg, this is where the theme actually lives now */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-950">
+      <div className="hidden md:flex md:w-1/2 relative overflow-hidden bg-slate-950">
         <div
           className="absolute inset-0 bg-cover bg-center animate-ken-burns opacity-60"
           style={{ backgroundImage: "url('/assets/society-bg.avif')" }}
@@ -174,7 +174,7 @@ export const LoginPage: React.FC = () => {
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12 relative">
         <CursorGlow />
         <div className="w-full max-w-sm">
-          <div className="lg:hidden flex items-center gap-3 mb-8">
+          <div className="md:hidden flex items-center gap-3 mb-8">
             <div className="h-11 w-11 rounded-xl bg-forest-600 flex items-center justify-center font-bold text-white text-lg shadow-sm">
               DS
             </div>
